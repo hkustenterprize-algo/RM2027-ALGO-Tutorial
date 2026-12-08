@@ -3,14 +3,19 @@
 
 #include "hello_pkg/hello_node.hpp"
 
-// 构造函数定义，初始化节点并创建定时器
+// 构造函数定义，初始化节点
 HelloNode::HelloNode()
 : Node("hello_node") // 传入节点名称
 {
+  publisher_ = create_publisher<std_msgs::msg::String>("hello_topic", 1); // 创建发布者，发布到 "hello_topic" 主题，队列长度为 1
+
   timer_ = create_wall_timer(
     std::chrono::seconds(1),  // 设置定时器每秒触发一次
     [this]() {
-      RCLCPP_INFO(get_logger(), "Hello from hello_node!"); // 调用节点类的 get_logger() 方法获取logger并使用logger输出日志信息(效果为打印在终端)
+      auto message = std_msgs::msg::String(); // 创建一个 std_msgs::msg::String 类型的消息对象
+      message.data = "Hello from hello_node!"; // 设置消息内容
+      publisher_->publish(message); // 发布消息
+      RCLCPP_INFO(get_logger(), "Published: Hello from hello_node!"); // 调用节点类的 get_logger() 方法获取logger并使用logger输出日志信息(效果为打印在终端)
     });
 }
 

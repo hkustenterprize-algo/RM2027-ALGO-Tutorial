@@ -1,5 +1,6 @@
 # pragma once
 #include "rclcpp/rclcpp.hpp"
+#include "std_msgs/msg/string.hpp"
 
 class HelloNode : public rclcpp::Node
 {
@@ -7,5 +8,6 @@ public:
   HelloNode();
 
 private:
-  rclcpp::TimerBase::SharedPtr timer_;  // 保持定时器在节点运行期间有效。
+  rclcpp::TimerBase::SharedPtr timer_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
 };

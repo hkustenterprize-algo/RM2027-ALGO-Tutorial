@@ -15,14 +15,22 @@ find_package(ament_cmake REQUIRED)
 
 # 找到rclcpp包（ROS 2 C++客户端库），我们需要这个包来创建节点
 find_package(rclcpp REQUIRED)
+# 查找 std_msgs 标准消息类型包
+find_package(std_msgs REQUIRED)
+
 # 声明我们要构建的目标（可执行文件）并指定源文件
 add_executable(hello_node src/hello_node.cpp)
+add_executable(hi_node src/hi_node.cpp)
+
 # 告诉编译器在哪里查找本包的头文件
 target_include_directories(hello_node PRIVATE include)
+target_include_directories(hi_node PRIVATE include)
+
 # 指定可执行文件的依赖库
-ament_target_dependencies(hello_node rclcpp)
+ament_target_dependencies(hello_node rclcpp std_msgs)
+ament_target_dependencies(hi_node rclcpp std_msgs)
 # 安装可执行文件到ros2约定的目录，只有在这个目录才能被ros2指令（如ros2 run）找到
-install(TARGETS hello_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS hello_node hi_node DESTINATION lib/${PROJECT_NAME})
 
 # 配置自动检查代码规范测试
 if(BUILD_TESTING)
