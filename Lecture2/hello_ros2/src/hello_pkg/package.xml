@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <!-- 基本描述信息（与代码能否正常运行无直接关系） -->
+  <name>hello_pkg</name>
+  <version>0.0.0</version>
+  <description>TODO: Package description</description>
+  <maintainer email="jyangdb@gmail.com">jaina</maintainer>
+  <license>TODO: License declaration</license>
+
+  <!-- 构建依赖（编译时需要的包）, 影响能否成功编译运行 -->
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <!-- 添加对rclcpp的依赖（ROS 2 C++客户端库） -->
+  <depend>rclcpp</depend> 
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
