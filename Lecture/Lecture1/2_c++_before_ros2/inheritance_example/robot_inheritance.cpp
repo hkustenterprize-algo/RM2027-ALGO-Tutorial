@@ -4,7 +4,8 @@
 class Robot
 {
     public:
-        Robot(int _id)
+        // explicit 关键字用于防止构造函数被隐式调用（如 Robot r = 3;），避免意外的类型转换
+        explicit Robot(int _id)
         {
             id_ = _id;
         }

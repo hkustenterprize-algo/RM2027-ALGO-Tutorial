@@ -6,6 +6,7 @@
 class Robot
 {
     public:
+        // 构造函数：在对象被创建时自动调用
         Robot(int _id, double _position_x, double _position_y, double _orientation, double _radius)
             : id_(_id), position_x_(_position_x), position_y_(_position_y), orientation_(_orientation), radius_(_radius) 
         {
@@ -13,6 +14,12 @@ class Robot
             std::cout << "Robot created with ID: " << id_ << std::endl;
         }
         
+        // 析构函数：在对象被销毁时自动调用
+        ~Robot()
+        {
+            std::cout << "Robot with ID: " << id_ << " destroyed" << std::endl;
+        }
+
         void move(double _delta_x, double _delta_y, double _delta_orientation)
         {
             // 移动机器人，更新其位置和朝向
