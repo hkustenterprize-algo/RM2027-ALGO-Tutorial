@@ -56,6 +56,6 @@ int main()
     heap_robot = nullptr;    // 避免留下一个指向已释放对象的悬空指针
     std::cout << "堆对象已释放\n";
 
-    // new 与 delete 必须配对；漏掉 delete 会造成内存泄漏，即直到程序结束这块内存都不会被释放，变成“悬空内存”
+    // new 与 delete 必须配对；漏掉 delete 会造成内存泄漏，即直到程序结束这块内存都不会被释放
     return 0;
 }
