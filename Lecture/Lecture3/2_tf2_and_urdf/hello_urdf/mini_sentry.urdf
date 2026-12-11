@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<robot name="mini_sentry">
+
+    <link name="base_link" />
+
+    <!-- 1) 主云台：绕 z 无限旋转 -->
+    <link name="main_gimbal_link" />
+    <joint name="main_gimbal_joint" type="continuous">
+    <parent link="base_link" />
+    <child  link="main_gimbal_link" />
+    <axis xyz="0 0 1" />
+    <limit effort="10" velocity="10" />
+    </joint>
+
+    <!-- 2) 小 yaw：绕 z，±35° -->
+    <link name="small_yaw_link" />
+    <joint name="small_yaw_joint" type="revolute">
+    <parent link="main_gimbal_link" />
+    <child  link="small_yaw_link" />
+    <origin xyz="0.5 0 0" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.610865" upper="0.610865" effort="10" velocity="10" />
+    </joint>
+
+    <!-- 3) 小 pitch：绕 y -->
+    <link name="small_pitch_link" />
+    <joint name="small_pitch_joint" type="revolute">
+    <parent link="small_yaw_link" />
+    <child  link="small_pitch_link" />
+    <origin xyz="-0.1 0 0.1" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="-0.523599" upper="0.523599" effort="10" velocity="10" />
+    </joint>
+
+</robot>
