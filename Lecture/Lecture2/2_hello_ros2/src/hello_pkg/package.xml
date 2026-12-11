@@ -10,6 +10,9 @@
 
   <!-- 构建依赖（编译时需要的包）, 影响能否成功编译运行 -->
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <!-- Alternative: ament_cmake_auto, uncomment the following line -->
+  <!-- <buildtool_depend>ament_cmake_auto</buildtool_depend> -->
+
   <!-- 添加对rclcpp的依赖（ROS 2 C++客户端库） -->
   <depend>rclcpp</depend> 
   <!-- 添加对 std_msgs 的依赖（标准消息类型包） -->

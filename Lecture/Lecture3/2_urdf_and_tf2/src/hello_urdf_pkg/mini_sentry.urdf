@@ -5,6 +5,7 @@
 
     <!-- 1) 主云台：绕 z 无限旋转 -->
     <link name="main_gimbal_link" />
+
     <joint name="main_gimbal_joint" type="continuous">
     <parent link="base_link" />
     <child  link="main_gimbal_link" />
@@ -14,6 +15,7 @@
 
     <!-- 2) 小 yaw：绕 z，±35° -->
     <link name="small_yaw_link" />
+
     <joint name="small_yaw_joint" type="revolute">
     <parent link="main_gimbal_link" />
     <child  link="small_yaw_link" />
@@ -24,6 +26,7 @@
 
     <!-- 3) 小 pitch：绕 y -->
     <link name="small_pitch_link" />
+    
     <joint name="small_pitch_joint" type="revolute">
     <parent link="small_yaw_link" />
     <child  link="small_pitch_link" />

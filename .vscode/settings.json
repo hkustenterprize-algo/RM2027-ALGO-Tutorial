@@ -1,0 +1,10 @@
+{
+    // C/C++ IntelliSense 插件配置，可以通过 Ctrl + 点击跳转到头文件位置
+    "C_Cpp.default.compilerPath": "/usr/bin/g++",
+    "C_Cpp.default.includePath": [
+        "${workspaceFolder}/**",
+        "/opt/ros/jazzy/include/**",
+        "/usr/include/**",
+        "/usr/local/include/**"
+    ]
+}
