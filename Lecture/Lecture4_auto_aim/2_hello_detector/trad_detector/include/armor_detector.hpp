@@ -41,11 +41,11 @@ struct Armor
     Lightbar left_light;     // 左侧灯条
     Lightbar right_light;    // 右侧灯条
 
-    // 4 个有序角点，按固定顺序排列：
-    //   corners[0] = 左下 (left_light.bottom)
-    //   corners[1] = 左上 (left_light.top)
-    //   corners[2] = 右上 (right_light.top)
-    //   corners[3] = 右下 (right_light.bottom)
+    // 4 个有序角点，按固定顺序排列（与 yolo_detector / 4_hello_solver 保持一致）：
+    //   corners[0] = 左上 (left_light.top)
+    //   corners[1] = 右上 (right_light.top)
+    //   corners[2] = 右下 (right_light.bottom)
+    //   corners[3] = 左下 (left_light.bottom)
     // 注：在 4.2 节调用 cv::solvePnP 时，3D 物理坐标必须与这里的 2D 点序严格一一对应
     std::array<cv::Point2f, 4> corners;
     ArmorColor color = ArmorColor::RED;

@@ -10,14 +10,26 @@ file(GLOB _openvino_candidates
 list(APPEND CMAKE_PREFIX_PATH ${_openvino_candidates})
 find_package(OpenVINO REQUIRED COMPONENTS Runtime)
 
-# 复用上一节 1_hello_detector/yolo_detector 的检测器，再学习使用关键点求解位姿
+# 课堂练习目标：学生按 src/pnp_solver.cpp 中的 Task 01 ~ Task 05 逐步补全
 add_executable(pnp_solver
     src/pnp_solver.cpp
-    ../1_hello_detector/yolo_detector/src/yolo_detector.cpp
+    ../2_hello_detector/yolo_detector/src/yolo_detector.cpp
 )
 target_compile_features(pnp_solver PRIVATE cxx_std_17)
 target_include_directories(pnp_solver PRIVATE
-    ../1_hello_detector/yolo_detector/include
+    ../2_hello_detector/yolo_detector/include
     ${OpenCV_INCLUDE_DIRS}
 )
 target_link_libraries(pnp_solver ${OpenCV_LIBS} openvino::runtime)
+
+# 参考答案目标：用于对照验证最终运行效果
+add_executable(pnp_answer
+    src/answer.cpp
+    ../2_hello_detector/yolo_detector/src/yolo_detector.cpp
+)
+target_compile_features(pnp_answer PRIVATE cxx_std_17)
+target_include_directories(pnp_answer PRIVATE
+    ../2_hello_detector/yolo_detector/include
+    ${OpenCV_INCLUDE_DIRS}
+)
+target_link_libraries(pnp_answer ${OpenCV_LIBS} openvino::runtime)

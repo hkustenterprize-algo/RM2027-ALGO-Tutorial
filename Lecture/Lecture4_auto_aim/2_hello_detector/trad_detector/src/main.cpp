@@ -39,7 +39,7 @@ void printDetections(
         return;
     }
 
-    const char * labels[4] = {"左下 (BL)", "左上 (TL)", "右上 (TR)", "右下 (BR)"};
+    const char * labels[4] = {"左上 (TL)", "右上 (TR)", "右下 (BR)", "左下 (BL)"};
     std::cout << std::fixed << std::setprecision(1);
     for (size_t idx = 0; idx < armors.size(); ++idx) {
         const auto & armor = armors[idx];
@@ -88,10 +88,10 @@ void drawResult(
 
         // 错开 4 个标签的文字偏移，避免遮挡灯条
         const cv::Point2f offsets[4] = {
-            {-52.0f, 24.0f},  // 0: 左下
-            {-52.0f, -10.0f}, // 1: 左上
-            {12.0f, -10.0f},  // 2: 右上
-            {12.0f, 24.0f},   // 3: 右下
+            {-52.0f, -10.0f}, // 0: 左上
+            {12.0f, -10.0f},  // 1: 右上
+            {12.0f, 24.0f},   // 2: 右下
+            {-52.0f, 24.0f},  // 3: 左下
         };
         for (int i = 0; i < 4; ++i) {
             cv::circle(canvas, c[i], 6, cv::Scalar(0, 0, 0), -1, cv::LINE_AA);
@@ -111,7 +111,7 @@ void drawResult(
     std::string summary =
         "Lightbars: " + std::to_string(lightbars.size()) +
         " | Armors: " + std::to_string(armors.size());
-    std::string legend = "Keypoint order: 0(BL) -> 1(TL) -> 2(TR) -> 3(BR)";
+    std::string legend = "Keypoint order: 0(TL) -> 1(TR) -> 2(BR) -> 3(BL)";
     cv::putText(canvas, summary, cv::Point(20, 40), cv::FONT_HERSHEY_SIMPLEX, 0.9,
                 cv::Scalar(0, 0, 0), 4, cv::LINE_AA);
     cv::putText(canvas, summary, cv::Point(20, 40), cv::FONT_HERSHEY_SIMPLEX, 0.9,

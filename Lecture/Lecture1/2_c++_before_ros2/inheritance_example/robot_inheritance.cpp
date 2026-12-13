@@ -59,7 +59,7 @@ class Sentry : public Robot
         }
 
     private:
-        PatrolMode patrol_mode_;
+        PatrolMode patrol_mode_ = PatrolMode::MOVE;
 };
 
 int main()

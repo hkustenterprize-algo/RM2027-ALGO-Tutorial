@@ -192,7 +192,7 @@ std::vector<Armor> matchLightbars(const std::vector<Lightbar> & lightbars)
             }
 
             // 规则 3：宽高比（中心距 / 平均灯条长）检验
-            //         官方小装甲板物理比例约 135mm / 56mm ≈ 2.41，大装甲板约 230mm / 56mm ≈ 4.11；
+            //         官方小装甲板物理比例约 135mm / 55mm ≈ 2.45，大装甲板约 230mm / 55mm ≈ 4.18；
             //         斜视时水平投影会缩短，故把合理范围放宽到 [1.2, 5.0]
             float avg_len = (left.length + right.length) * 0.5f;
             float center_dist_ratio =
@@ -210,11 +210,11 @@ std::vector<Armor> matchLightbars(const std::vector<Lightbar> & lightbars)
                 continue;
             }
 
-            // 规则 5：组装 4 个有序关键点：0(左下) → 1(左上) → 2(右上) → 3(右下)
+            // 规则 5：组装 4 个有序关键点：0(左上) → 1(右上) → 2(右下) → 3(左下)
             Armor armor;
             armor.left_light = left;
             armor.right_light = right;
-            armor.corners = {left.bottom, left.top, right.top, right.bottom};
+            armor.corners = {left.top, right.top, right.bottom, left.bottom};
             armor.color = left.color;
             armors.push_back(armor);
         }

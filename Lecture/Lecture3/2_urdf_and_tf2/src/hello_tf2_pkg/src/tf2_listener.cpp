@@ -29,12 +29,12 @@ private:
       const auto & position = transform.transform.translation;
       // 打印出变换的平移部分
       RCLCPP_INFO(
-        this->get_logger(), "world -> moving_frame: x=%.2f, y=%.2f, z=%.2f",
+        this->get_logger(), "moving_frame -> world: x=%.2f, y=%.2f, z=%.2f",
         position.x, position.y, position.z);
     } catch (const tf2::TransformException & ex) {
       // 如果查找变换失败，捕获异常并打印警告信息
       RCLCPP_WARN(
-        this->get_logger(), "Waiting for transform world -> moving_frame: %s", ex.what());
+        this->get_logger(), "Waiting for transform moving_frame -> world: %s", ex.what());
     }
   }
 
