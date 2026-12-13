@@ -1,13 +1,17 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>hik_camera</name>
-  <version>0.0.1</version>
-  <description>Minimal Hikrobot camera class and OpenCV display node.</description>
+  <version>0.1.0</version>
+  <description>RM2027 ALGO Tutorial: 封装海康工业相机 SDK 的 ROS 2 相机节点</description>
   <maintainer email="jyangdb@users.noreply.github.com">jyangdb</maintainer>
   <license>Apache-2.0</license>
+
   <buildtool_depend>ament_cmake</buildtool_depend>
+
   <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
   <depend>libopencv-dev</depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>

@@ -3,8 +3,8 @@
 
 int main()
 {
-    // 1. 读取图片，路径相对于"运行目录"（build 文件夹）
-    cv::Mat img = cv::imread("assets/demo.jpg");
+    // 1. 读取图片，路径相对于运行目录（在 opencv_basic/ 目录下运行 ./build/read_and_show）
+    cv::Mat img = cv::imread("../assets/demo.jpg");
 
     // 2. 检查是否读取成功
     if (img.empty())
