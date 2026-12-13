@@ -33,7 +33,7 @@ struct ArmorDetection
     //   points[1] = 右上 (TR)
     //   points[2] = 右下 (BR)
     //   points[3] = 左下 (BL)
-    // 注：该点序与 4.2 节 2_hello_solver 中的 solvePnP 3D 模型点序严格一致
+    // 注：该点序与 4.2 节 4_hello_solver 中的 solvePnP 3D 模型点序严格一致
     std::array<cv::Point2f, 4> points;
 
     cv::Point2f center;                   // 4 个角点的几何中心（像素坐标）
