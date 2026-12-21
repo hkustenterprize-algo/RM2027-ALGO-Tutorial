@@ -1,7 +1,7 @@
 """实验三（学生版）：给穿过弯道的样条曲线分配时间。
 
-先补全 speed_profile()，再运行参数实验。思路见 tutorial_notes_v2.md 的 7.3.1
-和动手实验三；参考实现见 trajectory_solution.py。
+先补全 speed_profile()，再运行参数实验。思路见 tutorial_notes_v3.md 的 7.3.1
+和动手实验三；参考实现见 Lecture/Lecture7_nav/experiments/trajectory_solution.py。
 """
 import argparse
 

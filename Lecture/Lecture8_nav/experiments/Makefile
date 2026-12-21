@@ -9,12 +9,9 @@ CPPFLAGS += -I$(ROS_PREFIX)/include
 LDFLAGS += -L$(ROS_PREFIX)/lib -Wl,-rpath,$(ROS_PREFIX)/lib
 LDLIBS += -lbehaviortree_cpp
 
-TARGETS := nav3_decision_student nav3_decision_solution
+TARGETS := nav3_decision_solution
 
 all: $(TARGETS)
-
-nav3_decision_student: decision_student.cpp
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $< $(LDFLAGS) $(LDLIBS) -o $@
 
 nav3_decision_solution: decision_solution.cpp
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $< $(LDFLAGS) $(LDLIBS) -o $@

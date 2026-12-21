@@ -1,8 +1,8 @@
 """实验一（学生版）：单扇区坡面拟合与一维障碍膨胀。
 
 先补全 fit_ground() 和 inflate()，再运行本文件观察结果和图示。
-思路见 tutorial_notes_v2.md 的 7.1.1、7.1.2 和动手实验一；
-参考实现见 perception_solution.py。
+思路见 tutorial_notes_v3.md 的 7.1.1、7.1.2 和动手实验一；
+参考实现见 Lecture/Lecture7_nav/experiments/perception_solution.py。
 """
 import argparse
 

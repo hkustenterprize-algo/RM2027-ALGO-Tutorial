@@ -1,7 +1,7 @@
 """实验二（学生版）：在同一张四邻域地图上比较 Dijkstra 和 A*。
 
-先补全 search()，再运行参数实验。思路见 tutorial_notes_v2.md 的 7.2.1、7.2.2
-和动手实验二；参考实现见 planning_solution.py。
+先补全 search()，再运行参数实验。思路见 tutorial_notes_v3.md 的 7.2.1、7.2.2
+和动手实验二；参考实现见 Lecture/Lecture7_nav/experiments/planning_solution.py。
 """
 import argparse
 import heapq

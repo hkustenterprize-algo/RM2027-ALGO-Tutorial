@@ -4,8 +4,8 @@
 接收当前状态并返回速度与转向指令。每个时间步 yield 一次，
 动画每帧从三个生成器各取一步，因此可以在控制器里打断点单步观察。
 先补全 _track() 和两个限速控制器中的 TODO，再运行参数实验。
-思路见 tutorial_notes_v3.md 的 8.1.1、8.1.2 和动手实验一；
-参考实现见 control_solution.py。
+思路见 tutorial_notes_v4.md 的 8.1.1、8.1.2 和动手实验一；
+参考实现见 Lecture/Lecture8_nav/experiments/control_solution.py。
 """
 import argparse
 import itertools
