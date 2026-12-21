@@ -32,33 +32,39 @@ public:
     using MeasurementJacobian = Eigen::Matrix<double, MeasurementSize, StateSize>;
     using KalmanGain = Eigen::Matrix<double, StateSize, MeasurementSize>;
 
-    using FFunc = std::function<StateVector(const StateVector &, double)>;
-    using HFunc = std::function<MeasurementVector(const StateVector &)>;
-    using FJacFunc = std::function<StateMatrix(const StateVector &, double)>;
-    using HJacFunc = std::function<MeasurementJacobian(const StateVector &)>;
+    using TransitionFunction = std::function<StateVector(const StateVector &, double)>;
+    using MeasurementFunction = std::function<MeasurementVector(const StateVector &)>;
+    using TransitionJacobianFunction = std::function<StateMatrix(const StateVector &, double)>;
+    using MeasurementJacobianFunction = std::function<MeasurementJacobian(const StateVector &)>;
 
-    SimpleEKF(FFunc f, HFunc h, FJacFunc f_jac = nullptr, HJacFunc h_jac = nullptr)
-        : f_(std::move(f)), h_(std::move(h)), f_jac_(std::move(f_jac)), h_jac_(std::move(h_jac)) {}
+    SimpleEKF(TransitionFunction transition_function,
+              MeasurementFunction measurement_function,
+              TransitionJacobianFunction transition_jacobian = nullptr,
+              MeasurementJacobianFunction measurement_jacobian = nullptr)
+        : transition_function_(std::move(transition_function)),
+          measurement_function_(std::move(measurement_function)),
+          transition_jacobian_(std::move(transition_jacobian)),
+          measurement_jacobian_(std::move(measurement_jacobian)) {}
 
-    void init(const StateVector &x0, const EKFConfig<StateSize, MeasurementSize> &cfg) {
-        x_ = x0;
-        P_ = cfg.P;
-        Q_ = cfg.Q;
-        R_ = cfg.R;
+    void init(const StateVector &initial_state, const EKFConfig<StateSize, MeasurementSize> &config) {
+        x_ = initial_state;
+        P_ = config.P;
+        Q_ = config.Q;
+        R_ = config.R;
         initialized_ = true;
     }
 
     void predict(double dt) {
         if (!initialized_) throw std::runtime_error("SimpleEKF not initialized");
         StateMatrix F_k = computeTransitionJacobian(x_, dt);
-        x_ = f_(x_, dt);
+        x_ = transition_function_(x_, dt);
         P_ = F_k * P_ * F_k.transpose() + Q_ * dt;
     }
 
     double update(const MeasurementVector &z) {
         if (!initialized_) throw std::runtime_error("SimpleEKF not initialized");
-        MeasurementVector z_pred = h_(x_);
-        MeasurementVector y = z - z_pred;
+        MeasurementVector predicted_measurement = measurement_function_(x_);
+        MeasurementVector y = z - predicted_measurement;
         MeasurementJacobian H_k = computeMeasurementJacobian(x_);
 
         MeasurementMatrix S = H_k * P_ * H_k.transpose() + R_;
@@ -71,8 +77,12 @@ public:
         return last_nis_;
     }
 
-    void setMeasurementFunc(HFunc h) { h_ = std::move(h); }
-    void setMeasurementJacobianFunc(HJacFunc h_jac) { h_jac_ = std::move(h_jac); }
+    void setMeasurementFunction(MeasurementFunction measurement_function) {
+        measurement_function_ = std::move(measurement_function);
+    }
+    void setMeasurementJacobianFunction(MeasurementJacobianFunction measurement_jacobian) {
+        measurement_jacobian_ = std::move(measurement_jacobian);
+    }
     void setProcessNoise(const StateMatrix &Q) { Q_ = Q; }
     void setMeasurementNoise(const MeasurementMatrix &R) { R_ = R; }
 
@@ -82,27 +92,29 @@ public:
 
 private:
     StateMatrix computeTransitionJacobian(const StateVector &x, double dt) const {
-        if (f_jac_) return f_jac_(x, dt);
-        const double eps = 1e-6;
+        if (transition_jacobian_) return transition_jacobian_(x, dt);
+        const double epsilon = 1e-6;
         StateMatrix F = StateMatrix::Zero();
-        for (int j = 0; j < StateSize; ++j) {
-            StateVector xp = x, xm = x;
-            xp(j) += eps;
-            xm(j) -= eps;
-            F.col(j) = (f_(xp, dt) - f_(xm, dt)) / (2.0 * eps);
+        for (int column = 0; column < StateSize; ++column) {
+            StateVector x_plus = x;
+            StateVector x_minus = x;
+            x_plus(column) += epsilon;
+            x_minus(column) -= epsilon;
+            F.col(column) = (transition_function_(x_plus, dt) - transition_function_(x_minus, dt)) / (2.0 * epsilon);
         }
         return F;
     }
 
     MeasurementJacobian computeMeasurementJacobian(const StateVector &x) const {
-        if (h_jac_) return h_jac_(x);
-        const double eps = 1e-6;
+        if (measurement_jacobian_) return measurement_jacobian_(x);
+        const double epsilon = 1e-6;
         MeasurementJacobian H = MeasurementJacobian::Zero();
-        for (int j = 0; j < StateSize; ++j) {
-            StateVector xp = x, xm = x;
-            xp(j) += eps;
-            xm(j) -= eps;
-            H.col(j) = (h_(xp) - h_(xm)) / (2.0 * eps);
+        for (int column = 0; column < StateSize; ++column) {
+            StateVector x_plus = x;
+            StateVector x_minus = x;
+            x_plus(column) += epsilon;
+            x_minus(column) -= epsilon;
+            H.col(column) = (measurement_function_(x_plus) - measurement_function_(x_minus)) / (2.0 * epsilon);
         }
         return H;
     }
@@ -111,10 +123,10 @@ private:
     StateMatrix P_ = StateMatrix::Identity();
     StateMatrix Q_ = StateMatrix::Identity() * 0.01;
     MeasurementMatrix R_ = MeasurementMatrix::Identity() * 0.1;
-    FFunc f_;
-    HFunc h_;
-    FJacFunc f_jac_;
-    HJacFunc h_jac_;
+    TransitionFunction transition_function_;
+    MeasurementFunction measurement_function_;
+    TransitionJacobianFunction transition_jacobian_;
+    MeasurementJacobianFunction measurement_jacobian_;
     bool initialized_ = false;
     double last_nis_ = 0.0;
 };
