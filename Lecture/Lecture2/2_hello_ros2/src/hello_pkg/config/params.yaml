@@ -1,3 +1,0 @@
-/hello_node: # 节点名称
-  ros__parameters:
-    period_ms: 200
