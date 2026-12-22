@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -134,6 +135,31 @@ namespace RM2027
         {
             std::cout << "[系统] 敌方步兵" << id() << "号销毁成功" << std::endl;
         }
+        int updateRadarTimer(int time_ms, bool reporting)
+        {
+            int missed = 0;
+            if (last_report_ms >= 0)
+            {
+                const int elapsed = time_ms - last_report_ms;
+                int due = elapsed / kTimeoutMs;
+                if (reporting && elapsed % kTimeoutMs == 0)
+                    --due;
+
+                while (decay_count < due)
+                {
+                    applyMark(MarkAccuracy::ERROR);
+                    ++decay_count;
+                    ++missed;
+                }
+            }
+            if (reporting)
+            {
+                last_report_ms = time_ms;
+                decay_count = 0;
+            }
+            return missed;
+        }
+
         MarkAccuracy updateRadarMark(double x, double y)
         {
             double d = distanceTo(x, y);
@@ -144,6 +170,26 @@ namespace RM2027
                 c_acc = MarkAccuracy::SEMI_ACCURATE;
             else
                 c_acc = MarkAccuracy::ERROR;
+            applyMark(c_acc);
+            return c_acc;
+        }
+        double markDelta() const { return mark_delta_; }
+        double markProgress() const { return mark_progress_; }
+        int vulnerablePercent() const
+        {
+            int a;
+            if (mark_progress_ < 100)
+                a = 0;
+            else if (mark_progress_ >= 100 && mark_progress_ < 120)
+                a = 15;
+            else
+                a = 20;
+            return a;
+        }
+
+    private:
+        void applyMark(MarkAccuracy c_acc)
+        {
             if (c_acc == MarkAccuracy::ACCURATE)
             {
                 if (l_acc == MarkAccuracy::ACCURATE || l_acc == MarkAccuracy::SEMI_ACCURATE)
@@ -168,22 +214,11 @@ namespace RM2027
 
             l_acc = c_acc;
             mark_progress_ = std::clamp(mark_progress_ + mark_delta_, 0.0, 150.0);
-            return c_acc;
-        }
-        double markProgress() const { return mark_progress_; }
-        int vulnerablePercent() const
-        {
-            int a;
-            if (mark_progress_ < 100)
-                a = 0;
-            else if (mark_progress_ >= 100 && mark_progress_ < 120)
-                a = 15;
-            else
-                a = 20;
-            return a;
         }
 
-    private:
+        static constexpr int kTimeoutMs = 500;
+        int last_report_ms = -1;
+        int decay_count = 0;
         double mark_progress_ = 0.0;
         double mark_delta_ = 0.0;
         MarkAccuracy l_acc = MarkAccuracy::ERROR;
@@ -352,10 +387,53 @@ namespace RM2027
         return events;
     }
 
+    void demoPostureDecay()
+    {
+        std::cout << "\nBonus 2 | 每种姿态先使用 100 秒，切回后再用 80 秒和 1 毫秒\n";
+        Sentry demo(8, 5.0, 5.0);
+        const auto order = {Posture::ATTACK, Posture::DEFENSE, Posture::MOVE};
+        const std::map<Posture, std::string> reduced = {
+            {Posture::ATTACK, "2 倍热量冷却增益、底盘功率上限降为原来的 1/2、25% 易伤"},
+            {Posture::DEFENSE, "25% 防御增益、底盘功率上限降为原来的 1/2、热量冷却速率降为原来的 1/3"},
+            {Posture::MOVE, "1.2 倍底盘功率增益、25% 易伤、热量冷却速率降为原来的 1/3"}};
+        std::map<Posture, int> used_ms;
+        int now_ms = 0;
+        auto stay = [&](int duration_ms)
+        {
+            now_ms += duration_ms;
+            used_ms[demo.currentPosture()] += duration_ms;
+        };
+
+        for (Posture p : order)
+        {
+            demo.switchPosture(now_ms, p);
+            stay(100000);
+        }
+
+        for (Posture p : order)
+        {
+            demo.switchPosture(now_ms, p);
+            const Posture current = demo.currentPosture();
+            for (int elapsed_ms : {80000, 1})
+            {
+                stay(elapsed_ms);
+                const int total = used_ms[current];
+                const auto effect = total > 180000 ? reduced.at(current) : Sentry::postureEffect(current);
+                std::cout << Sentry::posture2string(current) << " 累计 " << total << " ms | " << effect << '\n';
+            }
+        }
+    }
+
 } // namespace RM2027
 
-int main()
+int main(int argc, char *argv[])
 {
+    const bool bonus = argc == 2 && std::string(argv[1]) == "--bonus";
+    if (argc > 1 && !bonus)
+    {
+        std::cerr << "用法：arena_sim [--bonus]\n";
+        return 1;
+    }
     std::cout << std::fixed << std::setprecision(1);
 
     // TODO 4: 初始化赛场对象（严禁裸 new/delete）：
@@ -383,8 +461,24 @@ int main()
     //   - RADAR_REPORT: 查找目标步兵 -> 调用 radar->processReport(...) -> 若产生预警且 sentry->shouldEngageTarget(alert) 为真，
     //                   自动触发哨兵切 ATTACK 并记入 switch_log（source="RADAR_AUTO"）
     //   - MANUAL_POSTURE: 执行手动姿态切换并记入 switch_log（source="MANUAL"）
+    if (bonus)
+        std::cout << "\nBonus 1 | 每台步兵每失联 500 ms 记一次 ERROR\n";
     for (const RM2027::SimEvent &ev : RM2027::buildSimulationEvents())
     {
+        if (bonus)
+        {
+            for (const auto &enemy : enemies)
+            {
+                const bool reporting = ev.type == RM2027::EventType::RADAR_REPORT
+                                       && ev.target_id == enemy->id();
+                const int missed = enemy->updateRadarTimer(ev.time_ms, reporting);
+                if (missed > 0)
+                    std::cout << "截至 " << ev.time_ms << " ms | 步兵 " << enemy->id()
+                              << " | 补计 " << missed << " 次 ERROR | x = " << enemy->markDelta()
+                              << " | P = " << enemy->markProgress() << '\n';
+            }
+        }
+
         RM2027::SwitchRecord record{};
         if (ev.type == RM2027::EventType::MANUAL_POSTURE)
         {
@@ -479,6 +573,13 @@ int main()
                   << " | 目标: " << alert.target_id
                   << " | P = " << alert.mark_progress
                   << " | 易伤: " << alert.vulnerable_pct << "%\n";
+    }
+    if (bonus)
+    {
+        for (const auto &enemy : enemies)
+            std::cout << "步兵 " << enemy->id() << " | 最终 P = " << enemy->markProgress()
+                      << " | 易伤 " << enemy->vulnerablePercent() << "%\n";
+        RM2027::demoPostureDecay();
     }
     std::cout << "\n";
     return 0;
