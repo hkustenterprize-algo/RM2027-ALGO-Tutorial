@@ -124,17 +124,226 @@ private:
 //   - 实现 MarkAccuracy updateRadarMark(double est_x, double est_y)（按规则手册 5.7.4 表 5-29）
 //   - 实现 double markProgress() const 与 int vulnerablePercent() const（按表 5-30 返回 0 / 15 / 20）
 
+class Infantry : public Robot
+{
+    public:
+        Infantry(int id, double x = 0.0, double y = 0.0) : Robot(id, x, y)
+        {
+            std::cout << "[Infantry " << id << "] 构造 pos=(" << x << ", " << y << ")\n";
+        }
+
+        ~Infantry()
+        {
+            std::cout << "[Infantry " << id() << "] 析构\n";
+        }
+
+        MarkAccuracy updateRadarMark(double est_x, double est_y)
+        {
+            double d = distanceTo(est_x, est_y);
+            MarkAccuracy accuracy;
+            if (d < 0.8) {
+                accuracy = MarkAccuracy::ACCURATE;
+            } else if (d < 1.6) {
+                accuracy = MarkAccuracy::SEMI_ACCURATE;
+            } else {
+                accuracy = MarkAccuracy::ERROR;
+            }
+
+            if (accuracy == MarkAccuracy::ACCURATE) {
+                if (last_accuracy_ == MarkAccuracy::ACCURATE || last_accuracy_ == MarkAccuracy::SEMI_ACCURATE) {
+                    mark_delta_ += 1.0;
+                } else {
+                    mark_delta_ = 1.0;
+                }
+            } else if (accuracy == MarkAccuracy::SEMI_ACCURATE) {
+                if (last_accuracy_ == MarkAccuracy::ACCURATE || last_accuracy_ == MarkAccuracy::SEMI_ACCURATE) {
+                    mark_delta_ += 0.5;
+                } else {
+                    mark_delta_ = 0.5;
+                }
+            } else if (accuracy == MarkAccuracy::ERROR) {
+                if (last_accuracy_ == MarkAccuracy::ERROR) {
+                    mark_delta_ += -0.8;
+                } else {
+                    mark_delta_ = -0.8;
+                }
+            }
+
+            mark_progress_ += mark_delta_;
+            if (mark_progress_ < 0.0) {
+                mark_progress_ = 0.0;
+            } else if (mark_progress_ > 150.0) {
+                mark_progress_ = 150.0;
+            }
+
+            last_accuracy_ = accuracy;
+            return accuracy;
+        }
+
+        double markProgress() const {return mark_progress_;}
+
+        int vulnerablePercent() const 
+        {
+            if (mark_progress_ >= 120.0) {
+                return 20;
+            } else if (mark_progress_ >= 100.0) {
+                return 15;
+            } else {
+                return 0;
+            }
+        }
+
+    private:
+        double mark_progress_ = 0.0;
+        double mark_delta_ = 0.0;
+        MarkAccuracy last_accuracy_ = MarkAccuracy::ERROR;
+        double last_vaild_time = 0;
+};
 // TODO 2: 定义子类 Sentry（公有继承自 Robot）
 //   - 常量：kCooldownMs = 5000，kEngageRangeM = 6.0
 //   - 实现 SwitchResult switchPosture(int time_ms, Posture target)（5 步切换规则）
 //   - 实现 bool shouldEngageTarget(const RadarAlert& alert) const（易伤 >= 15% 且距离 < 6.0m）
 //   - 实现姿态/结果字符串转换及默认效果摘要辅助函数
 
+class Sentry : public Robot
+{
+    public:
+        static constexpr int kCooldownMs = 5000;
+        static constexpr double kEngageRangeM = 6.0;
+
+        Sentry(int id, double x = 0.0, double y = 0.0) : Robot(id, x, y)
+        {
+            std::cout << "[Sentry " << id << "] 构造 pos=(" << x << ", " << y << ")\n";
+        }
+
+        ~Sentry()
+        {
+            std::cout << "[Sentry " << id() << "] 析构\n";
+        }
+
+        SwitchResult switchPosture(int time_ms, Posture target)
+        {
+            if (time_ms < 0) {
+                return SwitchResult::INVALID_TIME;
+            }
+            if (time_ms < last_vaild_time_ms_){
+                return SwitchResult::INVALID_TIME;
+            }
+            if (target == current_posture_) {
+                return SwitchResult::REJECTED_SAME_MODE;
+            }
+            if (time_ms - last_vaild_time_ms_ < kCooldownMs) {
+                return SwitchResult::REJECTED_COOLDOWN;
+            }
+            last_vaild_time_ms_ = time_ms;
+            current_posture_ = target;
+            return SwitchResult::ACCEPTED;
+        }
+
+        bool shouldEngageTarget(const RadarAlert& alert) const
+        {
+            if (alert.vulnerable_pct >=15){
+                double d = distanceTo(alert.target_x, alert.target_y);
+                return d < kEngageRangeM;
+            }
+            return false;
+        }
+
+        Posture currentPosture() const
+        {
+            return current_posture_;
+        }
+
+    private:
+        int last_vaild_time_ms_ = -5000;
+        Posture current_posture_ = Posture::MOVE;
+};
+
+
+
+std::string currentPosture(Posture posture)
+        {
+            switch (posture) {
+                case Posture::MOVE:
+                    return "MOVE";
+                case Posture::ATTACK:
+                    return "ATTACK";
+                case Posture::DEFENSE:
+                    return "DEFENSE";
+            }
+            return "UNKNOWN";
+        }
+
+std::string switchResult(SwitchResult result)
+        {
+            switch (result) {
+                case SwitchResult::ACCEPTED:
+                    return "ACCEPTED";
+                case SwitchResult::REJECTED_COOLDOWN:
+                    return "REJECTED_COOLDOWN";
+                case SwitchResult::REJECTED_SAME_MODE:
+                    return "REJECTED_SAME_MODE";
+                case SwitchResult::INVALID_TIME:
+                    return "INVALID_TIME";
+                }
+            return "UNKNOWN";
+        }
+
+
+std::string printFunction(Posture posture)
+        {
+            switch (posture) {
+                case Posture::ATTACK:
+                    return "获得3 倍热量冷却增益，底盘功率上限降为原来的1/2，获得25%易伤";
+                case Posture::DEFENSE:
+                    return "获得50%防御增益，底盘功率上限降为原来的1/2，热量冷却速率降为原来的1/3";
+                case Posture::MOVE:
+                    return "获得1.5 倍底盘功率增益，获得25%易伤，热量冷却速率降为原来的1/3";
+                }
+            return "UNKNOWN";
+        }
+
 // TODO 3: 定义子类 Radar（公有继承自 Robot）
 //   - 构造时接收 std::shared_ptr<HistoryBuffer<RadarAlert>> 共享预警信道
 //   - 实现 processReport(int time_ms, const std::shared_ptr<Infantry>& target,
 //                        double est_x, double est_y, RadarAlert& out_alert)
 //     更新目标进度 P，若目标进入易伤状态（vulnerablePercent() > 0），写入共享信道并返回 true
+
+class Radar : public Robot
+{
+    public:
+        Radar(int id, double x, double y,
+            std::shared_ptr<HistoryBuffer<RadarAlert>> alert_channel) : Robot(id, x, y), alert_channel_(alert_channel)
+        {
+            std::cout << "[Radar " << id << "] 构造 pos=(" << x << ", " << y << "), 预警信道=" << alert_channel_.get() << "\n";
+        }
+
+        ~Radar()
+        {
+            std::cout << "[Radar " << id() << "] 析构\n";
+        }
+
+        bool processReport(int time_ms, const std::shared_ptr<Infantry>& target,
+                    double est_x, double est_y, RadarAlert& out_alert)
+        {
+            target->updateRadarMark(est_x, est_y);
+            out_alert.time_ms = time_ms;
+            out_alert.target_id = target->id();
+            out_alert.target_x = target->x();
+            out_alert.target_y = target->y();
+            out_alert.mark_progress = target->markProgress();
+            out_alert.vulnerable_pct = target->vulnerablePercent();
+
+            if (out_alert.vulnerable_pct > 0) {
+                alert_channel_->add(out_alert);
+                return true;
+            }
+            return false;
+        };
+
+    private:
+        std::shared_ptr<HistoryBuffer<RadarAlert>> alert_channel_;
+};
 
 // 预设仿真事件序列（已提供，请勿修改）
 inline std::vector<SimEvent> buildSimulationEvents()
@@ -185,17 +394,139 @@ int main()
     //      用 std::unique_ptr 创建 9 号雷达 (0.0, 0.0, alert_channel)，打印 alert_channel.use_count() (1 -> 2)
     //   3) 用 std::vector<std::shared_ptr<RM2027::Infantry>> 管理敌方 3 号 (8.0, 5.0) 和 4 号 (15.0, 15.0) 步兵
     //   4) 创建切换日志缓冲区 RM2027::HistoryBuffer<RM2027::SwitchRecord> switch_log
+    
+    std::unique_ptr<RM2027::Sentry> sentry_ptr = std::make_unique<RM2027::Sentry>(7, 5.0, 5.0);
+    std::unique_ptr<RM2027::Sentry> sentry = std::move(sentry_ptr); 
+    std::cout << "哨兵指针是否为空: " << (sentry_ptr == nullptr ? "是" : "否") << "\n";
+  
+    std::shared_ptr<RM2027::HistoryBuffer<RM2027::RadarAlert>> alert_channel = std::make_shared<RM2027::HistoryBuffer<RM2027::RadarAlert>>();
+    std::cout << "初始: " << alert_channel.use_count() << "\n";
+    std::unique_ptr<RM2027::Radar> radar_ptr = std::make_unique<RM2027::Radar>(9, 0.0, 0.0, alert_channel);
+    std::cout << "预警信道引用计数: " << alert_channel.use_count() << "\n";
+
+    std::vector<std::shared_ptr<RM2027::Infantry>> infantry_list;
+    infantry_list.push_back(std::make_shared<RM2027::Infantry>(3, 8.0, 5.0));
+    infantry_list.push_back(std::make_shared<RM2027::Infantry>(4, 15.0, 15.0));
+
+    RM2027::HistoryBuffer<RM2027::SwitchRecord> switch_log;     
 
     // TODO 5: 使用 for (const auto& ev : RM2027::buildSimulationEvents()) 驱动事件循环：
     //   - RADAR_REPORT: 查找目标步兵 -> 调用 radar->processReport(...) -> 若产生预警且 sentry->shouldEngageTarget(alert) 为真，
     //                   自动触发哨兵切 ATTACK 并记入 switch_log（source="RADAR_AUTO"）
     //   - MANUAL_POSTURE: 执行手动姿态切换并记入 switch_log（source="MANUAL"）
 
+    for (const auto& ev : RM2027::buildSimulationEvents())
+    {
+        int count = 0;
+        if (ev.type == RM2027::EventType::RADAR_REPORT)
+        {
+            auto target_it = std::find_if(infantry_list.begin(), infantry_list.end(),
+                [&ev](const std::shared_ptr<RM2027::Infantry>& inf) { return inf->id() == ev.target_id; });
+
+            if (target_it != infantry_list.end())
+            {
+                RM2027::RadarAlert alert{};
+
+                if (radar_ptr->processReport(ev.time_ms, *target_it,
+                    ev.x, ev.y, alert) && sentry->shouldEngageTarget(alert))
+                {
+                    RM2027::SwitchResult result =
+                        sentry->switchPosture(ev.time_ms, RM2027::Posture::ATTACK);
+
+                    switch_log.add(RM2027::SwitchRecord{
+                    ev.time_ms, RM2027::Posture::ATTACK, result,
+                    sentry->currentPosture(), "RADAR_AUTO"});
+                } 
+            } 
+        } else if (ev.type == RM2027::EventType::MANUAL_POSTURE) {
+                RM2027::SwitchResult result = sentry->switchPosture(ev.time_ms, ev.posture);
+                switch_log.add(RM2027::SwitchRecord{
+                    ev.time_ms, ev.posture, result,
+                    sentry->currentPosture(), "MANUAL"});
+        }
+        count++;
+    }
     // TODO 6: Lambda 日志回放与最终汇总：
     //   - 编写按值捕获哨兵编号的打印 Lambda（ACCEPTED 时打印默认效果摘要）
     //   - 编写按引用捕获 4 个计数器的统计 Lambda，遍历 switch_log.items() 回放并统计
     //   - 输出切换统计汇总、雷达累计预警条数、两台敌方步兵最终 P 与易伤
     //   - 依次调用 radar.reset() 和 alert_channel.reset()，观察 alert_channel.use_count() (2 -> 1 -> 0)
+    const int sentry_id = sentry->id();
 
+    auto print_record = [sentry_id](const RM2027::SwitchRecord& record)
+    {
+
+        std::cout << "[Sentry"<< sentry_id<< "] | " << record.time_ms << " | " << record.source << " | " 
+                  << RM2027::currentPosture(record.requested) << " | " << RM2027::switchResult(record.result)
+                  << " | " << RM2027::currentPosture(record.current_after);
+
+ 
+        if (record.result == RM2027::SwitchResult::ACCEPTED) {
+            std::cout << " \n "
+                      << RM2027::printFunction(record.current_after);
+        }
+        std::cout << '\n';
+    };
+
+    int accepted_count = 0;
+    int cooldown_count = 0;
+    int same_mode_count = 0;
+    int invalid_time_count = 0;
+
+    auto count_record =
+        [&accepted_count, &cooldown_count,
+         &same_mode_count, &invalid_time_count](
+            const RM2027::SwitchRecord& record) {
+        switch (record.result) {
+            case RM2027::SwitchResult::ACCEPTED:
+                ++accepted_count;
+                break;
+            case RM2027::SwitchResult::REJECTED_COOLDOWN:
+                ++cooldown_count;
+                break;
+            case RM2027::SwitchResult::REJECTED_SAME_MODE:
+                ++same_mode_count;
+                break;
+            case RM2027::SwitchResult::INVALID_TIME:
+                ++invalid_time_count;
+                break;
+        }
+    };
+
+    std::size_t request_count = 0;
+    std::cout << "\n--- 哨兵姿态切换记录 --\n";
+    std::cout << "| 序号 | ID | 时间 (ms) | 触发来源 | 请求姿态 | 预期结果 | 处理后姿态 | 说明 | \n";
+    for (const auto& record : switch_log.items())
+    {
+        request_count++;
+        std::cout << "| " << request_count << " | ";
+        print_record(record);
+        count_record(record);
+    }
+
+    std::cout << "\n--- 最终状态汇总 ---\n";
+    std::cout << "ACCEPTED: " << accepted_count << '\n'
+              << "REJECTED_COOLDOWN: " << cooldown_count << '\n'
+              << "REJECTED_SAME_MODE: " << same_mode_count << '\n'
+              << "INVALID_TIME: " << invalid_time_count << '\n';
+
+    std::cout << "Radar alerts: " << alert_channel->size() << '\n';
+
+    for (const auto& enemy : infantry_list) {
+        std::cout << "Infantry " << enemy->id()
+                  << " P=" << enemy->markProgress()
+                  << " vulnerable=" << enemy->vulnerablePercent() << "%\n";
+    }
+
+    std::cout << "alert_channel.use_count() before reset = "
+              << alert_channel.use_count() << '\n';
+
+    radar_ptr.reset();
+    std::cout << "after radar.reset() = "
+              << alert_channel.use_count() << '\n';
+
+    alert_channel.reset();
+    std::cout << "after alert_channel.reset() = "
+              << alert_channel.use_count() << '\n';
     return 0;
 }
