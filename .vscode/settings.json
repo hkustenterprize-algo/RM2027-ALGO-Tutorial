@@ -6,5 +6,6 @@
         "/opt/ros/jazzy/include/**",
         "/usr/include/**",
         "/usr/local/include/**"
-    ]
+    ],
+    "clangd.path": "/usr/bin/clangd",
 }
