@@ -45,7 +45,16 @@ Homework/hw2/
 command_simulator  -- /sentry/request -->  sentry_controller  -- /sentry/result -->  sentry_monitor
 ```
 
-三个节点分别用 OOP 类实现（继承 `rclcpp::Node`，声明放 `.hpp`，定义放 `.cpp`，按需使用命名空间）。三个节点的发布者和订阅者均使用队列长度 `10`。
+三个节点分别用 OOP 类实现（继承 `rclcpp::Node`，声明放 `.hpp`，定义放 `.cpp`，使用RM2027命名空间）。三个节点的发布者和订阅者均使用队列长度 `10`。
+
+可参考如下公共枚举定义：
+
+```cpp
+namespace RM2027 {
+enum class Posture : int32_t { MOVE = 0, ATTACK = 1, DEFENSE = 2 };
+enum class SwitchResult { ACCEPTED, REJECTED_COOLDOWN, REJECTED_SAME_MODE };
+}  // namespace RM2027
+```
 
 ### 1. 指令模拟节点 `command_simulator`
 
@@ -229,6 +238,8 @@ ros2 param get /command_simulator publish_period_ms     # 检查参数是否从 
 
 ## Bonus 1（选做）：组件化节点
 
+> 参考文档：ROS 2 Jazzy 官方教程 [Composing multiple nodes in a single process](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Composition.html)（概念补充：[About Composition](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Composition.html)）。
+
 在保留三个独立可执行节点的同时，将模拟节点和控制节点各实现为一个组件，放在 `sentry_sim_pkg` 中：
 
 - 组件类分别命名为 `RM2027::CommandSimulatorComponent` 和 `RM2027::SentryControllerComponent`，功能、话题、参数及消息类型与基础作业一致。
@@ -253,6 +264,8 @@ ros2 component list
 再运行基础作业的 `sentry_monitor`，确认能收到组件产生的结果（验收时不要同时运行基础版的模拟节点或控制节点，以免重复发布）。
 
 ## Bonus 2（选做）：自定义请求消息
+
+> 参考文档：ROS 2 Jazzy 官方教程 [Creating custom msg and srv files](https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Custom-ROS2-Interfaces.html)。
 
 创建独立的接口包 `sentry_sim_interfaces`（`ros2 pkg create sentry_sim_interfaces --build-type ament_cmake`），在其中定义 `msg/PostureRequest.msg`：
 
