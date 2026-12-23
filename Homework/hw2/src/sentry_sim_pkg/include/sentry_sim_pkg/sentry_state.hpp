@@ -32,44 +32,7 @@ struct SwitchRecord {
   std::string description;
 };
 
-std::string postureToString(Posture pos) {
-  std::string msg = "";
+std::string postureToString(Posture pos);
 
-  switch (pos) {
-  case Posture::ATTACK:
-    msg = "ATTACK";
-    break;
-  case Posture::DEFENSE:
-    msg = "DEFENSE";
-    break;
-  case Posture::MOVE:
-    msg = "MOVE";
-    break;
-  }
-
-  return msg;
-}
-
-std::string resultToString(SwitchResult result) {
-  std::string msg = "";
-  switch (result) {
-  case SwitchResult::ACCEPTED:
-    msg = "ACCEPTED";
-    break;
-  case SwitchResult::INVALID_TIME:
-    msg = "INVALID_TIME";
-    break;
-  case SwitchResult::REJECTED_COOLDOWN:
-    msg = "REJECTED_COLLDOWN";
-    break;
-  case SwitchResult::REJECTED_SAME_MODE:
-    msg = "REJECTED_SAME_MODE";
-    break;
-  case SwitchResult::INVALID_POSTURE:
-    msg = "INVALID_POSTURE";
-    break;
-  }
-
-  return msg;
-}
+std::string resultToString(SwitchResult result);
 } // namespace RM2027

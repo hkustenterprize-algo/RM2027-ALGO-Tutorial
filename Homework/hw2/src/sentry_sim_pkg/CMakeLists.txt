@@ -16,6 +16,8 @@ ament_auto_find_build_dependencies()
 
 include_directories(include)
 
+ament_auto_add_library(sentry_state SHARED src/sentry_state.cpp)
+
 ament_auto_add_library(command_simulator_component SHARED src/command_simulator.cpp)
 ament_auto_add_library(sentry_controller_component SHARED src/sentry_controller.cpp)
 
