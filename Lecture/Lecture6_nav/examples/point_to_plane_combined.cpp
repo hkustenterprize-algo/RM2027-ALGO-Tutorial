@@ -1,10 +1,10 @@
 #include <iostream>
 #include <vector>
 
+#include <pcl/common/io.h>
+#include <pcl/features/normal_3d.h>
 #include <pcl/io/pcd_io.h>
 #include <pcl/point_types.h>
-#include <pcl/features/normal_3d.h>
-#include <pcl/common/io.h>
 #include <pcl/registration/icp.h>
 
 #include <small_gicp/registration/registration_helper.hpp>
@@ -30,23 +30,30 @@ int main(int argc, char **argv) {
       pcl::io::loadPCDFile(argv[2], *target) < 0)
     return 1;
 
-  // Estimate normals for PCL's point-to-plane ICP interface.
+  // 构建PCL法向量估计对象
   pcl::NormalEstimation<pcl::PointXYZ, pcl::Normal> normal_estimation;
+  // 两个装pcl::Normal的“点云”
+  // pcl::Normal只有法向量，没有点座标，所以这里可以看成法向量的数组
   pcl::PointCloud<pcl::Normal>::Ptr source_normals(new pcl::PointCloud<pcl::Normal>);
   pcl::PointCloud<pcl::Normal>::Ptr target_normals(new pcl::PointCloud<pcl::Normal>);
+  // K-d 树会在下一节说
   pcl::search::KdTree<pcl::PointXYZ>::Ptr tree(new pcl::search::KdTree<pcl::PointXYZ>);
   normal_estimation.setSearchMethod(tree);
-  normal_estimation.setKSearch(20);
+  normal_estimation.setKSearch(20); // 使用最近的20个点估计平面
+  // PCL的API需要两边的点都有法向量，所以估计了两次
   normal_estimation.setInputCloud(source);
-  normal_estimation.compute(*source_normals);
+  normal_estimation.compute(*source_normals); // 估计source的法向量
   normal_estimation.setInputCloud(target);
-  normal_estimation.compute(*target_normals);
+  normal_estimation.compute(*target_normals); // 估计target的法向量
 
+  // 把点云（pcl::PointXYZ）和上面估计的法向量（pcl::Normal）组合
+  // 得到pcl::PointNormal点云，同时有座标和法向量的点云
   pcl::PointCloud<pcl::PointNormal>::Ptr source_with_normals(new pcl::PointCloud<pcl::PointNormal>);
   pcl::PointCloud<pcl::PointNormal>::Ptr target_with_normals(new pcl::PointCloud<pcl::PointNormal>);
   pcl::concatenateFields(*source, *source_normals, *source_with_normals);
   pcl::concatenateFields(*target, *target_normals, *target_with_normals);
 
+  // 注意类型不一样了，从 IterativeClosestPoint 变成了 IterativeClosestPointWithNormals
   pcl::IterativeClosestPointWithNormals<pcl::PointNormal, pcl::PointNormal> icp;
   pcl::PointCloud<pcl::PointNormal> aligned_with_normals;
   icp.setInputSource(source_with_normals);
@@ -57,7 +64,7 @@ int main(int argc, char **argv) {
   std::cout << "Converged: " << std::boolalpha << icp.hasConverged() << '\n' // 优化是否收敛
             << "Fitness score: " << icp.getFitnessScore() << '\n' // 完成后的代价函数值
             << "Transformation:\n" << icp.getFinalTransformation() << '\n'; // 配准得到的位姿变换
-  
+
   // small_gicp原生直接使用std::vector
   std::vector<Eigen::Vector3d> source_vector, target_vector;
   for (const auto &p : *source) source_vector.emplace_back(p.x, p.y, p.z);

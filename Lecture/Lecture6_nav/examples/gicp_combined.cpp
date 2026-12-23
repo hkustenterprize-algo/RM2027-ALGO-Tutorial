@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
   std::cout << "Converged: " << std::boolalpha << icp.hasConverged() << '\n' // 优化是否收敛
             << "Fitness score: " << icp.getFitnessScore() << '\n' // 完成后的代价函数值
             << "Transformation:\n" << icp.getFinalTransformation() << '\n'; // 配准得到的位姿变换
-  
+
   // small_gicp原生直接使用std::vector
   std::vector<Eigen::Vector3d> source_vector, target_vector;
   for (const auto &p : *source) source_vector.emplace_back(p.x, p.y, p.z);
