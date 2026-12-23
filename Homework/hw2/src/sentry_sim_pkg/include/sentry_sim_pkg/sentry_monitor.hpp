@@ -1,9 +1,6 @@
 #pragma once
 #include "rclcpp/rclcpp.hpp"
-#include "std_msgs/msg/int32_multi_array.hpp"
-#include <rclcpp/publisher.hpp>
-#include <rclcpp/subscription.hpp>
-#include <rclcpp/timer.hpp>
+#include "std_msgs/msg/string.hpp"
 
 namespace RM2027 {
 class SentryMonitor : public rclcpp::Node {
@@ -12,8 +9,8 @@ public:
 
 private:
   rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::Subscription<std_msgs::msg::Int32MultiArray>::SharedPtr subscription_;
-  rclcpp::Publisher<std_msgs::msg::Int32MultiArray>::SharedPtr publisher_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr subscription_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
   int period_ms_;
 };
 

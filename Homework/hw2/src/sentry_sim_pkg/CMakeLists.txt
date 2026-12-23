@@ -17,6 +17,8 @@ ament_auto_find_build_dependencies()
 include_directories(include)
 
 ament_auto_add_executable(command_simulator src/command_simulator.cpp)
+ament_auto_add_executable(sentry_controller src/sentry_controller.cpp)
+
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
