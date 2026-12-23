@@ -1,0 +1,4 @@
+{
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/sentry_sim_pkg/compile_commands.json",
+    "cmake.sourceDirectory": "/home/stephlin/Documents/RM/RM2027-ALGO-Tutorial/Homework/hw2/src/sentry_sim_pkg"
+}
