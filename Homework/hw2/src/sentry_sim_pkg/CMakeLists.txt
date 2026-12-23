@@ -19,6 +19,9 @@ include_directories(include)
 ament_auto_add_library(command_simulator_component SHARED src/command_simulator.cpp)
 ament_auto_add_library(sentry_controller_component SHARED src/sentry_controller.cpp)
 
+ament_auto_add_library(custom_command_simulator_component SHARED src/custom_command_simulator.cpp)
+ament_auto_add_library(custom_sentry_controller_component SHARED src/custom_sentry_controller.cpp)
+
 rclcpp_components_register_node(
     command_simulator_component
     PLUGIN "RM2027::CommandSimulatorComponent"
@@ -28,6 +31,17 @@ rclcpp_components_register_node(
   sentry_controller_component
   PLUGIN "RM2027::SentryControllerComponent"
   EXECUTABLE sentry_controller
+)
+
+rclcpp_components_register_node(
+    custom_command_simulator_component
+    PLUGIN "RM2027::CustomCommandSimulatorComponent"
+    EXECUTABLE custom_command_simulator
+)
+rclcpp_components_register_node(
+  custom_sentry_controller_component
+  PLUGIN "RM2027::CustomSentryControllerComponent"
+  EXECUTABLE custom_sentry_controller
 )
 ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
 

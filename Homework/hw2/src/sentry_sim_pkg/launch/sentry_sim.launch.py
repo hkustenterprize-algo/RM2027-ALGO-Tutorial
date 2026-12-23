@@ -13,7 +13,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         ComposableNodeContainer(
-            name='command_simulator_container',
+            name='ComponentManager',
             namespace='',
             package='rclcpp_components',
             executable='component_container',
@@ -22,20 +22,11 @@ def generate_launch_description():
                     package='sentry_sim_pkg',
                     plugin='RM2027::CommandSimulatorComponent',
                     parameters=[params] # 读取参数
-                ),git 
-            ],
-        ),
-        ComposableNodeContainer(
-            name='sentry_controller_container',
-            namespace='',
-            package='rclcpp_components',
-            executable='component_container',
-            composable_node_descriptions=[
-                ComposableNode(
+                ), ComposableNode(
                     package='sentry_sim_pkg',
                     plugin='RM2027::SentryControllerComponent',
                     parameters=[params],
-                ),
+                )
             ],
         ),
         Node(
