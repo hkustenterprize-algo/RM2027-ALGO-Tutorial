@@ -116,14 +116,28 @@ private:
   double P = 0.0;
   double mark_delta_ = 0.0;
   MarkAccuracy last_accuracy = MarkAccuracy::ERROR;
-  int last_radar_ms = 0.0;
+  int last_radar_ms = -1;
 
 public:
   Infantry(int id, double x = 0.0, double y = 0.0) : Robot(id, x, y){};
-  MarkAccuracy updateRadarMakr(int time_ms, double est_x, double est_y) {
+  MarkAccuracy updateRadarMark(int time_ms, double est_x, double est_y) {
     double d = distanceTo(est_x, est_y);
     MarkAccuracy accuracy;
-    if (d >= 1.6 || time_ms - last_radar_ms >= kTimeout) {
+    if (last_radar_ms >= 0 && time_ms - last_radar_ms >= kTimeout) {
+      int delta = time_ms - last_radar_ms;
+      do {
+        accuracy = MarkAccuracy::ERROR;
+        mark_delta_ =
+            last_accuracy < MarkAccuracy::ERROR ? -0.8 : mark_delta_ - 0.8;
+
+        P = std::clamp(P + mark_delta_, 0.0, 150.0);
+
+        last_accuracy = accuracy;
+        delta -= kTimeout;
+      } while (delta >= kTimeout);
+    }
+
+    if (d >= 1.6) {
       accuracy = MarkAccuracy::ERROR;
       mark_delta_ =
           last_accuracy < MarkAccuracy::ERROR ? -0.8 : mark_delta_ - 0.8;
@@ -171,16 +185,17 @@ public:
       return SwitchResult::INVALID_TIME;
 
     last_valid_ms = time_ms;
+    int idx_before = static_cast<int>(posture_);
+    decreased[idx_before] =
+        time_ms - countdowns[idx_before] > kDecreaseMs && check_decrease;
+
     if (target == posture_)
       return SwitchResult::REJECTED_SAME_MODE;
 
     if (last_switch_ms >= 0 && time_ms - last_switch_ms < kCooldownMs)
       return SwitchResult::REJECTED_COOLDOWN;
 
-    int idx_before = static_cast<int>(posture_);
     countdowns[idx_before] = time_ms - countdowns[idx_before];
-    decreased[idx_before] =
-        countdowns[idx_before] > kDecreaseMs && check_decrease;
 
     posture_ = target;
     last_switch_ms = time_ms;
@@ -264,7 +279,7 @@ public:
       msg = "INVALID_TIME";
       break;
     case SwitchResult::REJECTED_COOLDOWN:
-      msg = "REJECTED_COLLDOWN";
+      msg = "REJECTED_COOLDOWN";
       break;
     case SwitchResult::REJECTED_SAME_MODE:
       msg = "REJECTED_SAME_MODE";
@@ -277,7 +292,7 @@ public:
 private:
   int kCooldownMs = 5000;
   double kEngageRangeM = 6.0;
-  int kDecreaseMs = 1800;
+  int kDecreaseMs = 180000;
   bool decreased[3] = {false, false, false};
   bool check_decrease = false;
   int last_valid_ms = -1;
@@ -306,7 +321,7 @@ public:
   ~Radar() { std::cout << "Destruct Radar." << std::endl; }
   bool processReport(int time_ms, const std::shared_ptr<Infantry> &target,
                      double est_X, double est_y, RadarAlert &out_alert) {
-    target->updateRadarMakr(time_ms, est_X, est_y);
+    target->updateRadarMark(time_ms, est_X, est_y);
     int vulnerable_pct = target->vulnerablePercent();
     if (vulnerable_pct > 0) {
       out_alert.target_id = target->id();
@@ -507,9 +522,9 @@ int main() {
   int rejected_same_mode = 0;
   int invalid_time = 0;
   const auto replay_and_count =
-      [&accepted, &rejected_cooldown, &rejected_same_mode,
-       &invalid_time](RM2027::HistoryBuffer<RM2027::SwitchRecord> switch_log,
-                      const auto print_record, int id) {
+      [&accepted, &rejected_cooldown, &rejected_same_mode, &invalid_time](
+          const RM2027::HistoryBuffer<RM2027::SwitchRecord> &switch_log,
+          const auto print_record, int id) {
         for (const auto &record : switch_log.items()) {
           print_record(record, id);
           switch (record.result) {
@@ -540,6 +555,10 @@ int main() {
               << ", 易伤=" << enemy->vulnerablePercent() << "%\n";
   }
   std::cout << "=====================\n";
+  accepted = 0;
+  rejected_cooldown = 0;
+  rejected_same_mode = 0;
+  invalid_time = 0;
   replay_and_count(switch_log_10, print_record, sentry_id_10);
 
   std::cout << "alert_channel.use_count(): " << alert_channel.use_count()
