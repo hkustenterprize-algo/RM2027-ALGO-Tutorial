@@ -1,3 +1,0 @@
-CompileFlags:
-  Add:
-    - -Ibuild/sentry_sim_pkg
