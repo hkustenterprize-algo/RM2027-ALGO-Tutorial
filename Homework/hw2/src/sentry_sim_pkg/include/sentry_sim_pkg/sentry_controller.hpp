@@ -6,9 +6,9 @@
 #include "std_msgs/msg/string.hpp"
 
 namespace RM2027 {
-class SentryController : public rclcpp::Node {
+class SentryControllerComponent : public rclcpp::Node {
 public:
-  SentryController();
+  SentryControllerComponent(const rclcpp::NodeOptions &);
   SwitchResult switchPosture(int time_s, int posture_id) {
     if (posture_id < 0 || posture_id > 2)
       return SwitchResult::INVALID_POSTURE;

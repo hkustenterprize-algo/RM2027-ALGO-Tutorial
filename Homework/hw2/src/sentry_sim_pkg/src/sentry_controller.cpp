@@ -1,10 +1,12 @@
 #include "sentry_sim_pkg/sentry_controller.hpp"
 #include "sentry_sim_pkg/sentry_state.hpp"
 #include <chrono>
-#include <rclcpp/logging.hpp>
+#include <rclcpp_components/register_node_macro.hpp>
 
 namespace RM2027 {
-SentryController::SentryController() : rclcpp::Node("sentry_controller") {
+SentryControllerComponent::SentryControllerComponent(
+    const rclcpp::NodeOptions &options)
+    : rclcpp::Node("sentry_controller", options) {
   cooldown_sec_ = declare_parameter("cooldown_sec", 5);
 
   publisher_ = create_publisher<std_msgs::msg::String>("/sentry/result", 10);
@@ -46,9 +48,4 @@ SentryController::SentryController() : rclcpp::Node("sentry_controller") {
 
 } // namespace RM2027
 
-int main(int argc, char **argv) {
-  rclcpp::init(argc, argv);
-  auto sentry_controller = std::make_shared<RM2027::SentryController>();
-  rclcpp::spin(sentry_controller);
-  return 0;
-}
+RCLCPP_COMPONENTS_REGISTER_NODE(RM2027::SentryControllerComponent);

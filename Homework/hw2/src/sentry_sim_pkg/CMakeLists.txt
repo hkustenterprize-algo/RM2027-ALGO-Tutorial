@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.8)
 project(sentry_sim_pkg)
 
-set(EXPORT_COMPILE_COMMANDS true)
+set(CMAKE_EXPORT_COMPILE_COMMANDS true)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -16,8 +16,19 @@ ament_auto_find_build_dependencies()
 
 include_directories(include)
 
-ament_auto_add_executable(command_simulator src/command_simulator.cpp)
-ament_auto_add_executable(sentry_controller src/sentry_controller.cpp)
+ament_auto_add_library(command_simulator_component SHARED src/command_simulator.cpp)
+ament_auto_add_library(sentry_controller_component SHARED src/sentry_controller.cpp)
+
+rclcpp_components_register_node(
+    command_simulator_component
+    PLUGIN "RM2027::CommandSimulatorComponent"
+    EXECUTABLE command_simulator
+)
+rclcpp_components_register_node(
+  sentry_controller_component
+  PLUGIN "RM2027::SentryControllerComponent"
+  EXECUTABLE sentry_controller
+)
 ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
 
 

@@ -2,14 +2,15 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sentry_state.hpp"
 #include "std_msgs/msg/int32_multi_array.hpp"
+#include <rclcpp/node_options.hpp>
 #include <rclcpp/publisher.hpp>
 #include <rclcpp/subscription.hpp>
 #include <rclcpp/timer.hpp>
 
 namespace RM2027 {
-class CommandSimulator : public rclcpp::Node {
+class CommandSimulatorComponent : public rclcpp::Node {
 public:
-  CommandSimulator();
+  CommandSimulatorComponent(const rclcpp::NodeOptions &);
 
 private:
   rclcpp::TimerBase::SharedPtr timer_;
