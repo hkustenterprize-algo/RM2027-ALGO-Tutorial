@@ -1,6 +1,6 @@
 #pragma once
 #include "rclcpp/rclcpp.hpp"
-#include "sentry_sim_interface/msg/posture_request.hpp"
+#include "sentry_sim_interfaces/msg/posture_request.hpp"
 #include "sentry_state.hpp"
 #include "std_msgs/msg/string.hpp"
 
@@ -32,7 +32,7 @@ public:
 
 private:
   rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::Subscription<sentry_sim_interface::msg::PostureRequest>::SharedPtr
+  rclcpp::Subscription<sentry_sim_interfaces::msg::PostureRequest>::SharedPtr
       subscription_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
   int cooldown_sec_;

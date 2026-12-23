@@ -19,7 +19,12 @@ SentryMonitor::SentryMonitor() : rclcpp::Node("sentry_monitor") {
                  posture != "DEFENSE")
           RCLCPP_WARN(get_logger(), "Unknown format: Unknown posture: %s",
                       posture.c_str());
+        else if (result != "ACCEPTED" && result != "REJECTED_SAME_MODE" &&
+                 result != "REJECTED_COOLDOWN")
+          RCLCPP_WARN(get_logger(), "Unknown format: Unknown result: %s",
+                      result.c_str());
         else {
+          RCLCPP_INFO(get_logger(), "%s %s", result.c_str(), posture.c_str());
           batch_cnt++;
           if (result == "ACCEPTED")
             success_cnt++;

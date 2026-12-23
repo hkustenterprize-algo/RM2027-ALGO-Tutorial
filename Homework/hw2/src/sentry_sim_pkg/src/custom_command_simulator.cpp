@@ -12,7 +12,7 @@ namespace RM2027 {
 CustomCommandSimulatorComponent::CustomCommandSimulatorComponent(
     const rclcpp::NodeOptions &options)
     : rclcpp::Node("custom_command_simulator", options) {
-  publisher_ = create_publisher<sentry_sim_interface::msg::PostureRequest>(
+  publisher_ = create_publisher<sentry_sim_interfaces::msg::PostureRequest>(
       "/sentry/custom_request", 10);
 
   publish_period_ms_ = declare_parameter("publish_period_ms", 2000);
@@ -21,18 +21,20 @@ CustomCommandSimulatorComponent::CustomCommandSimulatorComponent(
       std::chrono::milliseconds(publish_period_ms_),
 
       [this]() {
-        for (int i = 0; i < 6; i++) {
-          int time = sim_time + timeslots[i];
-          auto data = sentry_sim_interface::msg::PostureRequest();
-          Posture request = requests[i];
-          data.time_sec = time;
-          data.posture = static_cast<int>(request);
+        int time = sim_time + timeslots[idx];
+        auto data = sentry_sim_interfaces::msg::PostureRequest();
+        Posture request = requests[idx];
+        data.time_sec = time;
+        data.posture = static_cast<int>(request);
 
-          publisher_->publish(data);
-          RCLCPP_INFO(get_logger(), "Simulation Time: %d, Target Posture: %s",
-                      time, postureToString(request).c_str());
+        publisher_->publish(data);
+        RCLCPP_INFO(get_logger(), "Simulation Time: %d, Target Posture: %s",
+                    time, postureToString(request).c_str());
+        idx++;
+        if (idx == 6) {
+          idx = 0;
+          sim_time += 20;
         }
-        sim_time += 20;
       });
 }
 } // namespace RM2027

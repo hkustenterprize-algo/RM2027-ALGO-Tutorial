@@ -21,6 +21,7 @@ private:
       post_set_parameters_callback;
   int publish_period_ms_;
   int sim_time = 0;
+  int idx = 0;
   int timeslots[6] = {0, 3, 5, 9, 10, 15};
   Posture requests[6] = {
       Posture::ATTACK, Posture::DEFENSE, Posture::DEFENSE,

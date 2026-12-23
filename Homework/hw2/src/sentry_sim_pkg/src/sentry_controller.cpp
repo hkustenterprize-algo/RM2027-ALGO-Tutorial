@@ -24,7 +24,7 @@ SentryControllerComponent::SentryControllerComponent(
             RCLCPP_WARN(get_logger(), "Invalid posture: %d", posture_id);
             break;
           case SwitchResult::INVALID_TIME:
-            RCLCPP_WARN(get_logger(), "Invalid time: %d. Last success time: %d",
+            RCLCPP_WARN(get_logger(), "Invalid time: %d. Last valid time: %d",
                         time_s, last_valid_s);
             break;
           default:

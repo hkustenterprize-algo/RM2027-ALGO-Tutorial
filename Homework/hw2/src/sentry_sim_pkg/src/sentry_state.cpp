@@ -30,7 +30,7 @@ std::string resultToString(SwitchResult result) {
     msg = "INVALID_TIME";
     break;
   case SwitchResult::REJECTED_COOLDOWN:
-    msg = "REJECTED_COLLDOWN";
+    msg = "REJECTED_COOLDOWN";
     break;
   case SwitchResult::REJECTED_SAME_MODE:
     msg = "REJECTED_SAME_MODE";

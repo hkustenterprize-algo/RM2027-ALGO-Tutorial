@@ -14,16 +14,18 @@ auto CommandSimulatorComponent::create_timer(int period) {
       std::chrono::milliseconds(period),
 
       [this]() {
-        for (int i = 0; i < 6; i++) {
-          int time = sim_time + timeslots[i];
-          auto package = std_msgs::msg::Int32MultiArray();
-          Posture request = requests[i];
-          package.data = {time, static_cast<int>(request)};
-          publisher_->publish(package);
-          RCLCPP_INFO(get_logger(), "Simulation Time: %d, Target Posture: %s",
-                      time, postureToString(request).c_str());
+        int time = sim_time + timeslots[idx];
+        auto package = std_msgs::msg::Int32MultiArray();
+        Posture request = requests[idx];
+        package.data = {time, static_cast<int>(request)};
+        publisher_->publish(package);
+        RCLCPP_INFO(get_logger(), "Simulation Time: %d, Target Posture: %s",
+                    time, postureToString(request).c_str());
+        idx++;
+        if (idx == 6) {
+          sim_time += 20;
+          idx = 0;
         }
-        sim_time += 20;
       });
 }
 

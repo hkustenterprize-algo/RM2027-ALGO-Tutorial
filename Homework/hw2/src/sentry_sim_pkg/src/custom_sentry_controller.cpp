@@ -12,9 +12,9 @@ CustomSentryControllerComponent::CustomSentryControllerComponent(
   publisher_ = create_publisher<std_msgs::msg::String>("/sentry/result", 10);
 
   subscription_ =
-      create_subscription<sentry_sim_interface::msg::PostureRequest>(
+      create_subscription<sentry_sim_interfaces::msg::PostureRequest>(
           "/sentry/custom_request", 10,
-          [this](const sentry_sim_interface::msg::PostureRequest &data) {
+          [this](const sentry_sim_interfaces::msg::PostureRequest &data) {
             int time_s = data.time_sec;
             int posture_id = data.posture;
             SwitchResult result = switchPosture(time_s, posture_id);
@@ -23,9 +23,8 @@ CustomSentryControllerComponent::CustomSentryControllerComponent(
               RCLCPP_WARN(get_logger(), "Invalid posture: %d", posture_id);
               break;
             case SwitchResult::INVALID_TIME:
-              RCLCPP_WARN(get_logger(),
-                          "Invalid time: %d. Last success time: %d", time_s,
-                          last_valid_s);
+              RCLCPP_WARN(get_logger(), "Invalid time: %d. Last valid time: %d",
+                          time_s, last_valid_s);
               break;
             default:
               Posture target = static_cast<Posture>(posture_id);
