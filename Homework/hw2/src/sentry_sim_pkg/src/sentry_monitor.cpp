@@ -8,7 +8,7 @@
 namespace RM2027 {
 SentryMonitor::SentryMonitor() : rclcpp::Node("sentry_monitor") {
   subscription_ = create_subscription<std_msgs::msg::String>(
-      "/sentry/result", 10, [this](std_msgs::msg::String msg) {
+      "/sentry/result", 10, [this](const std_msgs::msg::String &msg) {
         std::string result, posture, extra;
         std::istringstream iss(msg.data);
         iss >> result >> posture;

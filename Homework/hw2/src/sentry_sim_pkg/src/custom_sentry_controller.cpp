@@ -14,7 +14,7 @@ CustomSentryControllerComponent::CustomSentryControllerComponent(
   subscription_ =
       create_subscription<sentry_sim_interface::msg::PostureRequest>(
           "/sentry/custom_request", 10,
-          [this](sentry_sim_interface::msg::PostureRequest data) {
+          [this](const sentry_sim_interface::msg::PostureRequest &data) {
             int time_s = data.time_sec;
             int posture_id = data.posture;
             SwitchResult result = switchPosture(time_s, posture_id);

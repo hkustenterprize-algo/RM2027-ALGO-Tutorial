@@ -12,7 +12,8 @@ SentryControllerComponent::SentryControllerComponent(
   publisher_ = create_publisher<std_msgs::msg::String>("/sentry/result", 10);
 
   subscription_ = create_subscription<std_msgs::msg::Int32MultiArray>(
-      "/sentry/request", 10, [this](std_msgs::msg::Int32MultiArray package) {
+      "/sentry/request", 10,
+      [this](const std_msgs::msg::Int32MultiArray &package) {
         auto data = package.data;
         if (data.size() == 2) {
           int time_s = data[0];
