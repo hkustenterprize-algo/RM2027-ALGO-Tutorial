@@ -19,10 +19,12 @@ def generate_launch_description():
             executable='component_container',
             composable_node_descriptions=[
                 ComposableNode(
+                    name='command_simulator',
                     package='sentry_sim_pkg',
                     plugin='RM2027::CommandSimulatorComponent',
                     parameters=[params] # 读取参数
                 ), ComposableNode(
+                    name='sentry_controller',
                     package='sentry_sim_pkg',
                     plugin='RM2027::SentryControllerComponent',
                     parameters=[params],

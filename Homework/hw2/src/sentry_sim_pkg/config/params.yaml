@@ -2,6 +2,14 @@
   ros__parameters: 
     publish_period_ms: 2000
 
+/custom_command_simulator:
+  ros__parameters: 
+    publish_period_ms: 2000
+
 /sentry_controller:
+  ros__parameters:
+    cooldown_sec: 5
+
+/custom_sentry_controller:
   ros__parameters:
     cooldown_sec: 5
