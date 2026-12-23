@@ -18,6 +18,7 @@ include_directories(include)
 
 ament_auto_add_executable(command_simulator src/command_simulator.cpp)
 ament_auto_add_executable(sentry_controller src/sentry_controller.cpp)
+ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
 
 
 if(BUILD_TESTING)

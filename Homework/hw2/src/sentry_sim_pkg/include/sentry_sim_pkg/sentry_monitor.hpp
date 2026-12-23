@@ -10,8 +10,10 @@ public:
 private:
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr subscription_;
-  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
-  int period_ms_;
+
+  int batch_cnt = 0;
+  int success_cnt = 0;
+  int fail_cnt = 0;
 };
 
 } // namespace RM2027
