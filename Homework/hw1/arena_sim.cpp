@@ -174,7 +174,7 @@ public:
     if (target == posture_)
       return SwitchResult::REJECTED_SAME_MODE;
 
-    if (last_switch_ms > 0.0 && time_ms - last_switch_ms < kCooldownMs)
+    if (last_switch_ms >= 0 && time_ms - last_switch_ms < kCooldownMs)
       return SwitchResult::REJECTED_COOLDOWN;
 
     int idx_before = static_cast<int>(posture_);
@@ -280,8 +280,8 @@ private:
   int kDecreaseMs = 1800;
   bool decreased[3] = {false, false, false};
   bool check_decrease = false;
-  int last_valid_ms = 0.0;
-  int last_switch_ms = 0.0;
+  int last_valid_ms = -1;
+  int last_switch_ms = -1;
   int countdowns[3] = {0, 0, 0};
   Posture posture_ = Posture::MOVE;
 };
