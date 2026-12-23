@@ -2,21 +2,16 @@
 #include "rclcpp/rclcpp.hpp"
 #include <chrono>
 #include <memory>
+#include <rclcpp/parameter.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 #include <string>
+#include <vector>
 
 namespace RM2027 {
 
-CommandSimulatorComponent::CommandSimulatorComponent(
-    const rclcpp::NodeOptions &options)
-    : rclcpp::Node("command_simulator", options) {
-  publisher_ =
-      create_publisher<std_msgs::msg::Int32MultiArray>("/sentry/request", 10);
-
-  publish_period_ms_ = declare_parameter("publish_period_ms", 2000);
-
-  timer_ = create_wall_timer(
-      std::chrono::milliseconds(publish_period_ms_),
+auto CommandSimulatorComponent::create_timer(int period) {
+  return create_wall_timer(
+      std::chrono::milliseconds(period),
 
       [this]() {
         for (int i = 0; i < 6; i++) {
@@ -29,6 +24,28 @@ CommandSimulatorComponent::CommandSimulatorComponent(
                       time, postureToString(request).c_str());
         }
         sim_time += 20;
+      });
+}
+
+CommandSimulatorComponent::CommandSimulatorComponent(
+    const rclcpp::NodeOptions &options)
+    : rclcpp::Node("command_simulator", options) {
+  publisher_ =
+      create_publisher<std_msgs::msg::Int32MultiArray>("/sentry/request", 10);
+
+  publish_period_ms_ = declare_parameter("publish_period_ms", 2000);
+
+  timer_ = create_timer(publish_period_ms_);
+
+  post_set_parameters_callback = this->add_post_set_parameters_callback(
+      [this](std::vector<rclcpp::Parameter> parameters) {
+        for (auto &param : parameters) {
+          if (param.get_name() == "publish_period_ms") {
+            publish_period_ms_ = param.get_value<int>();
+            timer_->cancel();
+            timer_ = create_timer(publish_period_ms_);
+          }
+        }
       });
 }
 } // namespace RM2027

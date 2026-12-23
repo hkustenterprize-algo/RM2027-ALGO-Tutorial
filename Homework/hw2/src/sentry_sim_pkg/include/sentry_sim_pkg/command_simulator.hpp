@@ -13,9 +13,12 @@ public:
   CommandSimulatorComponent(const rclcpp::NodeOptions &);
 
 private:
+  auto create_timer(int period);
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Publisher<std_msgs::msg::Int32MultiArray>::SharedPtr publisher_;
 
+  rclcpp::node_interfaces::PostSetParametersCallbackHandle::SharedPtr
+      post_set_parameters_callback;
   int publish_period_ms_;
   int sim_time = 0;
   int timeslots[6] = {0, 3, 5, 9, 10, 15};
