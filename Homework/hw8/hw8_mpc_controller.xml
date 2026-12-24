@@ -1,0 +1,9 @@
+<class_libraries>
+  <library path="hw8_mpc_controller">
+    <class type="hw8_mpc_controller::MpcController" base_class_type="nav2_core::Controller">
+      <description>
+        A simple linear MPC controller for an omnidirectional robot on a flat plane.
+      </description>
+    </class>
+  </library>
+</class_libraries>
