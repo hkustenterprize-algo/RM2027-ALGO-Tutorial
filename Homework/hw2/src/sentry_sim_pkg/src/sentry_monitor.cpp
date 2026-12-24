@@ -30,13 +30,13 @@ SentryMonitor::SentryMonitor() : rclcpp::Node("sentry_monitor") {
             success_cnt++;
           else
             fail_cnt++;
-        }
-        if (batch_cnt == 6) {
-          RCLCPP_INFO(get_logger(), "Success: %d, Fail: %d", success_cnt,
-                      fail_cnt);
-          batch_cnt = 0;
-          success_cnt = 0;
-          fail_cnt = 0;
+          if (batch_cnt == 6) {
+            RCLCPP_INFO(get_logger(), "Success: %d, Fail: %d", success_cnt,
+                        fail_cnt);
+            batch_cnt = 0;
+            success_cnt = 0;
+            fail_cnt = 0;
+          }
         }
       });
 }
