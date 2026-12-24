@@ -34,11 +34,11 @@ install(TARGETS
   DESTINATION lib)
 
 ament_auto_add_executable(command_simulator
-  src/command_simulator_main.cpp
+  src/command_simulator.cpp
   src/command_simulator_component.cpp)
 
 ament_auto_add_executable(sentry_controller
-  src/sentry_controller_main.cpp
+  src/sentry_controller.cpp
   src/sentry_controller_component.cpp)
 ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
 
