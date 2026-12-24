@@ -1,0 +1,176 @@
+# hw7 Nav2 configuration.
+#
+# The simulation_node section and the controller_server/local_costmap
+# sections are complete examples. Fill in the TODO sections for the
+# planner, behavior and BT navigator below, then enable their nodes in
+# launch/hw7_nav2.launch.py.
+#
+# Required plugins:
+#   Planner:   nav2_theta_star_planner::ThetaStarPlanner
+#   Controller: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+#   Behaviors: nav2_behaviors::Spin, nav2_behaviors::BackUp, nav2_behaviors::Wait
+#   BT:        Nav2's default behavior tree
+#              navigate_to_pose_w_replanning_and_recovery.xml
+#              (also called nav_to_pose_with_replanning_and_recovery.xml)
+
+simulation_node:
+  ros__parameters:
+    # Map geometry and frames are supplied by hw7_navigation.launch.py.
+    update_rate: 50.0
+    scan_rate: 10.0
+    scan_rays: 360
+    scan_range_min: 0.05
+    scan_range_max: 10.0
+    scan_noise_stddev: 0.0
+    robot_radius: 0.20
+    max_linear_speed: 2.0
+    max_angular_speed: 2.0
+    cmd_vel_timeout: 0.5
+    # The simulator publishes its global costmap as the raw occupancy map.
+    # The local costmap is intentionally NOT published by the simulator;
+    # Nav2's controller server builds it from /scan.
+    global_costmap_topic: simulation/global_costmap
+    ground_truth_topic: ground_truth/pose
+    robot_marker_topic: simulation/robot
+    seed: 42
+
+# ---------------------------------------------------------------------------
+# TODO(student): Global costmap for the planner server.
+#
+# The simulator publishes its global costmap as the raw map on
+# /simulation/global_costmap. Load that topic as a nav2_costmap_2d::StaticLayer
+# in the planner's global_costmap (map_topic: /simulation/global_costmap,
+# map_subscribe_transient_local: true), then add an InflationLayer for the
+# robot. Use resolution 0.05 m, origin (-15.0, -1.0) and robot_radius 0.20 m.
+# See the local_costmap example below for the layer syntax.
+# ---------------------------------------------------------------------------
+global_costmap:
+  global_costmap:
+    ros__parameters: {}
+      # TODO(student): fill in global_frame, robot_base_frame, resolution,
+      # robot_radius, plugins, static_layer, inflation_layer, ...
+
+# ---------------------------------------------------------------------------
+# Example: local costmap used by the controller server.
+# The scan is simulated in base_link, and the rolling window is maintained
+# in odom. This section is complete and can be used as a template.
+# ---------------------------------------------------------------------------
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 10.0
+      publish_frequency: 5.0
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 6
+      height: 6
+      resolution: 0.05
+      robot_radius: 0.20
+      plugins: [obstacle_layer, inflation_layer]
+      obstacle_layer:
+        plugin: nav2_costmap_2d::ObstacleLayer
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan
+          data_type: LaserScan
+          marking: true
+          clearing: true
+          max_obstacle_height: 2.0
+          obstacle_max_range: 5.0
+          obstacle_min_range: 0.0
+          raytrace_max_range: 6.0
+          raytrace_min_range: 0.0
+      inflation_layer:
+        plugin: nav2_costmap_2d::InflationLayer
+        inflation_radius: 0.6
+        cost_scaling_factor: 3.0
+      always_send_full_costmap: true
+
+# ---------------------------------------------------------------------------
+# TODO(student): Planner Server.
+#
+# Configure planner_plugins and the plugin itself. The required planner
+# plugin is Nav2's Theta* planner:
+#     nav2_theta_star_planner::ThetaStarPlanner
+# Typical parameters of the plugin: how_many_corners, w_euc_cost,
+# w_traversal_cost. Also configure the global_costmap section above.
+# ---------------------------------------------------------------------------
+planner_server:
+  ros__parameters: {}
+    # TODO(student): fill in planner_plugins and the GridBased plugin.
+
+# ---------------------------------------------------------------------------
+# Example: Controller Server.
+# This section is complete and can be used as a template for the other
+# Nav2 servers.
+# ---------------------------------------------------------------------------
+controller_server:
+  ros__parameters:
+    controller_frequency: 20.0
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.001
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.5
+    progress_checker_plugins: [progress_checker]
+    goal_checker_plugins: [general_goal_checker]
+    controller_plugins: [FollowPath]
+    progress_checker:
+      plugin: nav2_controller::SimpleProgressChecker
+      required_movement_radius: 0.1
+      movement_time_allowance: 10.0
+    general_goal_checker:
+      stateful: true
+      plugin: nav2_controller::SimpleGoalChecker
+      xy_goal_tolerance: 0.2
+      yaw_goal_tolerance: 0.2
+    FollowPath:
+      plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+      desired_linear_vel: 0.6
+      lookahead_dist: 0.6
+      min_lookahead_dist: 0.3
+      max_lookahead_dist: 0.9
+      lookahead_time: 1.5
+      use_velocity_scaled_lookahead_dist: true
+      rotate_to_heading_angular_vel: 1.0
+      transform_tolerance: 0.1
+      min_approach_linear_velocity: 0.05
+      approach_velocity_scaling_dist: 0.6
+      use_collision_detection: true
+      max_allowed_time_to_collision_up_to_carrot: 1.0
+      use_regulated_linear_velocity_scaling: true
+      use_cost_regulated_linear_velocity_scaling: false
+      regulated_linear_scaling_min_radius: 0.9
+      regulated_linear_scaling_min_speed: 0.25
+      use_rotate_to_heading: true
+      rotate_to_heading_min_angle: 0.785
+      max_angular_accel: 2.0
+      allow_reversing: false
+
+# ---------------------------------------------------------------------------
+# TODO(student): Behavior Server.
+#
+# Configure the default Spin, BackUp and Wait behavior plugins:
+#     nav2_behaviors::Spin
+#     nav2_behaviors::BackUp
+#     nav2_behaviors::Wait
+# Remember to configure the behavior_plugins list and the behavior server's
+# costmap/frame settings.
+# ---------------------------------------------------------------------------
+behavior_server:
+  ros__parameters: {}
+    # TODO(student): fill in behavior_plugins, the three plugins and frames.
+
+# ---------------------------------------------------------------------------
+# TODO(student): BT Navigator.
+#
+# Configure the navigator and use Nav2's default behavior tree. The tree is
+# installed by nav2_bt_navigator as
+#     behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
+# and can be passed from launch as the parameter
+# default_nav_to_pose_bt_xml (see the TODO in hw7_nav2.launch.py).
+# ---------------------------------------------------------------------------
+bt_navigator:
+  ros__parameters: {}
+    # TODO(student): fill in frames, odom_topic, navigators and the BT XML.
