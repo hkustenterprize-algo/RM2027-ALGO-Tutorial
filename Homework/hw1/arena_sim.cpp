@@ -286,18 +286,18 @@ class Sentry : public Robot
             return current_posture_;
         }
 
-        int postureUsage(Posture posture)
+        int postureUsage(Posture posture) const
         {
             return posture_usage_ms_[postureIndex(posture)];
         }
 
-        bool isPostureDecayed(Posture posture)
+        bool isPostureDecayed(Posture posture) const
         {
             return postureUsage(posture) > kPostureDecayMs;
         }
 
     private:
-        int postureIndex(Posture posture)
+        int postureIndex(Posture posture) const
         {
             switch (posture)
             {
@@ -528,6 +528,8 @@ void runBonusSimulation()
             last_event_time_ms = ev.time_ms;
         }
 
+        timeout_count += radar->applyDataTimeout(ev.time_ms, infantry_list);
+
         if (ev.type == RM2027::EventType::RADAR_REPORT)
         {
             auto target_it = std::find_if(
@@ -550,8 +552,6 @@ void runBonusSimulation()
         {
             sentry->switchPosture(ev.time_ms, ev.posture);
         }
-
-        timeout_count += radar->applyDataTimeout(ev.time_ms, infantry_list);
     }
 
     std::cout << "\n--- Bonus 1: 雷达数据中断自动衰减 ---\n";
