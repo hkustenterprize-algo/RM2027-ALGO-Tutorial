@@ -16,11 +16,11 @@ Nav2 导航栈：填写内层 launch 文件、参数文件，并用 RViz2 给机
 
 | 文件 | 作用 |
 | --- | --- |
-| `src/simulation_node.cpp` | 已完成。加载地图、模拟机器人运动/碰撞/二维激光雷达，发布 TF、里程计、真实位姿、全局代价地图和机器人 marker。 |
+| `src/simulation_node.cpp` | 已完成。加载地图、模拟机器人运动/碰撞/二维激光雷达，发布 TF、里程计、真实位姿、先验地图和机器人 marker。 |
 | `launch/hw7_navigation.launch.py` | **外层 launch**。启动仿真节点，然后 include 内层 launch。 |
 | `launch/hw7_nav2.launch.py` | **内层 launch**。由学生填写 Nav2 节点，RViz2 已配置好，Controller Server 已作为示例写好。 |
 | `config/hw7.yaml` | **参数文件**。仿真参数和 Controller Server/local_costmap 已配置；其余 Nav2 节点由学生填写。 |
-| `rviz/hw7.rviz` | 已完成的 RViz2 配置，显示地图、全局代价地图、机器人、激光和路径。 |
+| `rviz/hw7.rviz` | 已完成的 RViz2 配置，显示地图、全局/局部代价地图、机器人、激光和路径。 |
 | `map/` | 从 hw6 的 Logo 源文件按 2 倍物理尺寸重新生成的 600 × 600 静态地图。 |
 
 ## 仿真器
@@ -36,12 +36,12 @@ Nav2 导航栈：填写内层 launch 文件、参数文件，并用 RViz2 给机
 
 | 话题 / TF | 类型 | 坐标系 | 含义 |
 | --- | --- | --- | --- |
-| `/map` | `nav_msgs/msg/OccupancyGrid` | `map` | 静态二维地图，供显示和检查使用。 |
+| `/map` | `nav_msgs/msg/OccupancyGrid` | `map` | 静态二维地图，供 RViz 显示和检查使用；Nav2 的全局代价地图不使用这个话题，而是使用下面的 `/simulation/prior_map`。 |
 | `/scan` | `sensor_msgs/msg/LaserScan` | `base_link` | 10 Hz、360 线的模拟二维激光雷达。 |
 | `/odom` | `nav_msgs/msg/Odometry` | `odom` | 真值里程计，线/角速度在机体系下。 |
 | `/ground_truth/pose` | `geometry_msgs/msg/PoseStamped` | `map` | 真值定位（机器人真实位姿）。 |
 | `/simulation/robot` | `visualization_msgs/msg/MarkerArray` | `map` | RViz2 中显示的机器人圆盘和朝向箭头。 |
-| `/simulation/global_costmap` | `nav_msgs/msg/OccupancyGrid` | `map` | 仿真器的**全局**代价地图，内容就是原始占据地图（`0` 空闲，`100` 占据）；**不发布局部代价地图**。 |
+| `/simulation/prior_map` | `nav_msgs/msg/OccupancyGrid` | `map` | 仿真器发布的**先验地图**（prior map），内容就是原始占据地图（`0` 空闲，`100` 占据）；**不发布局部代价地图**。 |
 | TF `map -> odom` | 静态变换 | — | 完美真值定位下为单位变换。 |
 | TF `odom -> base_link` | 动态变换 | — | 真值里程计位姿。 |
 
@@ -51,14 +51,14 @@ Nav2 导航栈：填写内层 launch 文件、参数文件，并用 RViz2 给机
 状态，因此仍然允许。若 `/initialpose` 给出的位置与障碍物相交，会把它挪到最近的、
 不碰撞的空闲栅格中心，并打印警告。
 
-Nav2 需要的 `map -> odom -> base_link` TF 树、`/scan`、`/odom` 和 `/map` 都由
-仿真器提供。因此不需要再启动 `map_server`。
+Nav2 需要的 `map -> odom -> base_link` TF 树、`/scan`、`/odom` 和先验地图
+`/simulation/prior_map` 都由仿真器提供。因此不需要再启动 `map_server`。
 
-注意：仿真器的 `/simulation/global_costmap` 只包含原始占据地图，没有膨胀代价。
+注意：仿真器的 `/simulation/prior_map` 只包含原始占据地图，没有膨胀代价。
 学生需要在 Planner Server 的 `global_costmap` 中用 `StaticLayer` 读取这个话题，
 再配置 `InflationLayer`。Nav2 的全局代价地图随后会发布在
 `/global_costmap/costmap`，RViz2 默认显示的就是这一份。也可以在 RViz 中打开
-“Global Costmap (simulation raw map)” 查看仿真器给出的原始地图。
+“Prior Map (simulation)” 查看仿真器给出的原始地图。
 
 ## 依赖安装与构建
 
@@ -113,8 +113,8 @@ source install/setup.bash
 Controller Server 可以作为其他 Nav2 节点的示例。请补全：
 
 - **`global_costmap`**：给 Planner Server 配置全局代价地图。用 `StaticLayer`
-  读取仿真器的全局代价地图（原始占据地图），例如设置
-  `map_topic: /simulation/global_costmap` 和
+  读取仿真器的先验地图（原始占据地图），例如设置
+  `map_topic: /simulation/prior_map` 和
   `map_subscribe_transient_local: true`，再添加 `InflationLayer`。参数和仿真
   保持一致（`resolution: 0.05`、`origin_x: -15.0`、`origin_y: -1.0`、
   `robot_radius: 0.20`，膨胀半径可设为 `1.0`）。

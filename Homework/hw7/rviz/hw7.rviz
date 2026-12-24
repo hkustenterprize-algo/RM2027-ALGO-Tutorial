@@ -114,19 +114,19 @@ Visualization Manager:
       Color Scheme: map
       Draw Behind: false
       Enabled: false
-      Name: Global Costmap (simulation raw map)
+      Name: Prior Map (simulation)
       Topic:
         Depth: 1
         Durability Policy: Transient Local
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /simulation/global_costmap
+        Value: /simulation/prior_map
       Update Topic:
         Depth: 5
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /simulation/global_costmap_updates
+        Value: /simulation/prior_map_updates
       Use Timestamp: false
       Value: false
     - Alpha: 1

@@ -190,8 +190,8 @@ public:
     cmd_vel_timeout_ = declare_parameter<double>("cmd_vel_timeout", 0.5);
     initial_pose_ = declare_parameter<std::vector<double>>("initial_pose", {0.0, 0.0, 0.0});
 
-    global_costmap_topic_ =
-        declare_parameter<std::string>("global_costmap_topic", "simulation/global_costmap");
+    prior_map_topic_ =
+        declare_parameter<std::string>("prior_map_topic", "simulation/prior_map");
     ground_truth_topic_ =
         declare_parameter<std::string>("ground_truth_topic", "ground_truth/pose");
     robot_marker_topic_ =
@@ -239,8 +239,8 @@ public:
 
     auto static_qos = rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable();
     map_pub_ = create_publisher<nav_msgs::msg::OccupancyGrid>("map", static_qos);
-    global_costmap_pub_ =
-        create_publisher<nav_msgs::msg::OccupancyGrid>(global_costmap_topic_, static_qos);
+    prior_map_pub_ =
+        create_publisher<nav_msgs::msg::OccupancyGrid>(prior_map_topic_, static_qos);
     scan_pub_ = create_publisher<sensor_msgs::msg::LaserScan>("scan", 10);
     odom_pub_ = create_publisher<nav_msgs::msg::Odometry>("odom", 20);
     ground_truth_pub_ =
@@ -261,7 +261,7 @@ public:
 
     publishStaticTransform();
     publishMap();
-    publishGlobalCostmap();
+    publishPriorMap();
 
     last_update_time_ = now();
     publishState(last_update_time_, 0.0, 0.0, 0.0);
@@ -282,8 +282,8 @@ public:
                 update_rate_, scan_rate_, scan_rays_, robot_radius_, scan_range_min_,
                 scan_range_max_);
     RCLCPP_INFO(get_logger(),
-                "Publishing the raw map as the global costmap on %s for the planner StaticLayer",
-                global_costmap_topic_.c_str());
+                "Publishing the raw map as the prior map on %s for the planner StaticLayer",
+                prior_map_topic_.c_str());
   }
 
 private:
@@ -684,7 +684,7 @@ private:
     map_pub_->publish(grid);
   }
 
-  void publishGlobalCostmap() {
+  void publishPriorMap() {
     const rclcpp::Time stamp = now();
     nav_msgs::msg::OccupancyGrid grid;
     grid.header.stamp = stamp;
@@ -697,11 +697,11 @@ private:
     grid.info.origin.position.y = map_.origin_y;
     grid.info.origin.position.z = 0.0;
     grid.info.origin.orientation.w = 1.0;
-    // The simulator's global costmap is intentionally just the raw occupancy
-    // map. The student loads this topic as a StaticLayer in the planner's
+    // The simulator's prior map is intentionally just the raw occupancy map.
+    // The student loads this topic as a StaticLayer in the planner's
     // global_costmap, and adds inflation there.
     grid.data = map_.occupancy;
-    global_costmap_pub_->publish(grid);
+    prior_map_pub_->publish(grid);
   }
 
   std::string map_file_;
@@ -725,7 +725,7 @@ private:
   double cmd_vel_timeout_ = 0.5;
   std::vector<double> initial_pose_;
 
-  std::string global_costmap_topic_;
+  std::string prior_map_topic_;
   std::string ground_truth_topic_;
   std::string robot_marker_topic_;
 
@@ -741,7 +741,7 @@ private:
   rclcpp::Time last_update_time_{0, 0, RCL_ROS_TIME};
 
   rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr map_pub_;
-  rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr global_costmap_pub_;
+  rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr prior_map_pub_;
   rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr scan_pub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr ground_truth_pub_;
