@@ -1,0 +1,6 @@
+/fake_vision_detector:
+  ros__parameters:
+    target_world_xyz: [3.0, 1.0, 0.5]
+    moving_target: false
+    camera_frame: "camera_link"
+    publish_rate_hz: 10.0
