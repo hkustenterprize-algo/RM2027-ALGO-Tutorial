@@ -7,8 +7,12 @@
 #include <memory>
 #include <stdexcept>
 
-CommandSimulator::CommandSimulator()
-: Node("command_simulator")
+namespace RM2027
+{
+
+CommandSimulator::CommandSimulator(
+    const rclcpp::NodeOptions & options)
+: Node("command_simulator", options)
 {
   const auto period_ms = declare_parameter<int>("publish_period_ms", 2000);
   if (period_ms <= 0) {
@@ -61,10 +65,4 @@ void CommandSimulator::request_timer_callback()
   }
 }
 
-int main(int argc, char ** argv)  // 定义程序入口并接收命令行参数
-{
-  rclcpp::init(argc, argv);  // 初始化 ROS 2
-  auto node = std::make_shared<CommandSimulator>();  // 创建自定义 OOP 节点对象
-  rclcpp::spin(node);  // 运行节点并处理定时器回调，直到 ROS 2 关闭
-  return 0;  // 正常结束程序
 }

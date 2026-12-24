@@ -1,18 +1,19 @@
 #include "sentry_sim_pkg/sentry_controller.hpp"
 
 #include <functional>
+namespace RM2027
+{
 
-
-SentryController::SentryController()
-: Node("sentry_controller")
+SentryController::SentryController(const rclcpp::NodeOptions & options)
+: Node("sentry_controller", options)
 {
     cooldown_sec_ = declare_parameter<int>("cooldown_sec", 5);
 
     request_subscription_ = create_subscription<std_msgs::msg::Int32MultiArray>(
-        "/sentry/request", 1,
+        "/sentry/request", 10,
         std::bind(&SentryController::request_timer_callback, this, std::placeholders::_1));
 
-    result_publisher_ = create_publisher<std_msgs::msg::String>("/sentry/result", 1);
+    result_publisher_ = create_publisher<std_msgs::msg::String>("/sentry/result", 10);
 }
 
 void SentryController::request_timer_callback(std_msgs::msg::Int32MultiArray::ConstSharedPtr msg)
@@ -67,11 +68,4 @@ void SentryController::request_timer_callback(std_msgs::msg::Int32MultiArray::Co
                 sim_time, posture_names[msg->data[1]], result_msg.data.c_str());
 }
 
-
-int main(int argc, char ** argv)
-{
-  rclcpp::init(argc, argv);
-  auto node = std::make_shared<SentryController>();
-  rclcpp::spin(node);
-  return 0;
 }

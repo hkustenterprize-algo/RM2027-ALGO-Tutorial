@@ -4,11 +4,14 @@
 #include <sstream>
 #include <string>
 
+namespace RM2027
+{
+
 SentryMonitor::SentryMonitor()
 : Node("sentry_monitor")
 {
     result_subscription_ = create_subscription<std_msgs::msg::String>(
-        "/sentry/result", 1,
+        "/sentry/result", 10,
         std::bind(&SentryMonitor::request_timer_callback, this, std::placeholders::_1));    //占位符留位置给参数传入
 }
 
@@ -48,10 +51,13 @@ void SentryMonitor::request_timer_callback(std_msgs::msg::String::ConstSharedPtr
     }
 }
 
+}
+
+
 int main(int argc, char ** argv)
 {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<SentryMonitor>());
+    rclcpp::spin(std::make_shared<RM2027::SentryMonitor>());
     rclcpp::shutdown();
     return 0;
 }

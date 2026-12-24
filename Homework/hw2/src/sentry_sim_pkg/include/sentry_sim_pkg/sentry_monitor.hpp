@@ -5,6 +5,8 @@
 #include "std_msgs/msg/string.hpp"
 
 #include <memory>
+namespace RM2027
+{
 
 class SentryMonitor : public rclcpp::Node{
 
@@ -18,3 +20,5 @@ private:
     std::int16_t msg_count_ = 0;
     std::int16_t success_count_ = 0;
 };
+
+}

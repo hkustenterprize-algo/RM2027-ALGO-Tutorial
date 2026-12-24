@@ -6,11 +6,15 @@
 #include "std_msgs/msg/string.hpp"
 
 #include <memory>
+namespace RM2027
+{
+
 
 class SentryController: public rclcpp::Node{
 
 public: 
-    SentryController();
+    explicit SentryController(
+        const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
 
 private:
     rclcpp::Subscription<std_msgs::msg::Int32MultiArray>::SharedPtr request_subscription_;
@@ -27,3 +31,5 @@ private:
 
     void request_timer_callback(std_msgs::msg::Int32MultiArray::ConstSharedPtr msg);
 };
+
+}
