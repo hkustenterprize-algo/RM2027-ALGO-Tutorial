@@ -5,29 +5,48 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# find dependencies
 find_package(ament_cmake_auto REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
 ament_auto_find_build_dependencies()
 
 include_directories(include)
 
-ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
-ament_auto_add_executable(sentry_controller src/sentry_controller.cpp)
-ament_auto_add_executable(command_simulator src/command_simulator.cpp)
+add_library(command_simulator_component SHARED
+  src/command_simulator_component.cpp)
 
-set(AMENT_CMAKE_SYMLINK_INSTALL ON)
+ament_target_dependencies(command_simulator_component
+  rclcpp rclcpp_components std_msgs)
+
+rclcpp_components_register_nodes(command_simulator_component
+  "RM2027::CommandSimulatorComponent")
+
+add_library(sentry_controller_component SHARED
+  src/sentry_controller_component.cpp)
+
+ament_target_dependencies(sentry_controller_component
+  rclcpp rclcpp_components std_msgs)
+
+rclcpp_components_register_nodes(sentry_controller_component
+  "RM2027::SentryControllerComponent")
+
+install(TARGETS
+  command_simulator_component
+  sentry_controller_component
+  DESTINATION lib)
+
+ament_auto_add_executable(command_simulator
+  src/command_simulator_main.cpp
+  src/command_simulator_component.cpp)
+
+ament_auto_add_executable(sentry_controller
+  src/sentry_controller_main.cpp
+  src/sentry_controller_component.cpp)
+ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
-  # the following line skips the linter which checks for copyrights
-  # comment the line when a copyright and license is added to all source files
+
   set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # comment the line when this package is in a git repo and when
-  # a copyright and license is added to all source files
+
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()

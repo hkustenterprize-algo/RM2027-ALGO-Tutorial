@@ -5,10 +5,10 @@
 namespace RM2027
 {
 
-class CommandSimulator : public rclcpp::Node
+class CommandSimulatorComponent : public rclcpp::Node
 {
 public:
-  CommandSimulator();
+  explicit CommandSimulatorComponent(const rclcpp::NodeOptions & options);
 
 private:
   rclcpp::TimerBase::SharedPtr timer_;
@@ -18,4 +18,4 @@ private:
   int round_offset_sec_ = 0;
 };
 
-}
+}  // namespace RM2027

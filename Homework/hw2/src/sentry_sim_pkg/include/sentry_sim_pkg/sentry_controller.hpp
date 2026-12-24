@@ -22,10 +22,10 @@ enum class SwitchResult
   REJECTED_SAME_MODE
 };
 
-class SentryController : public rclcpp::Node
+class SentryControllerComponent : public rclcpp::Node
 {
 public:
-  SentryController();
+  explicit SentryControllerComponent(const rclcpp::NodeOptions & options);
 
 private:
   rclcpp::Subscription<std_msgs::msg::Int32MultiArray>::SharedPtr subscription_;

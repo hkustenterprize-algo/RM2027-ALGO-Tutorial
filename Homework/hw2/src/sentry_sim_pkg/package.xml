@@ -1,22 +1,27 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
+  <!-- 基本描述信息 -->
   <name>sentry_sim_pkg</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="liu@todo.todo">liu</maintainer>
-  <license>TODO: License declaration</license>
+  <description>ROS 2 sentry posture simulation package</description>
+  <maintainer email="rm2027@example.com">RM2027</maintainer>
+  <license>Apache-2.0</license>
 
+  <!-- 构建依赖 -->
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
+
+  <!-- 运行和编译依赖 -->
+  <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+  <depend>rclcpp_components</depend>
+
+  <!-- launch 文件运行依赖 -->
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
-  
-  <depend>rclcpp</depend>
-  <depend>std_msgs</depend>
-
-  <exec_depend>launch</exec_depend>
-  <exec_depend>launch_ros</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
