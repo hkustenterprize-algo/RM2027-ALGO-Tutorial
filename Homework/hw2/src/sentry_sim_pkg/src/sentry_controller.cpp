@@ -44,10 +44,10 @@ namespace RM2027
         RCLCPP_INFO(get_logger(),"time=%d tar_pos=%s result=%s",time_sec,PostureToString(static_cast<Posture>(current_posture_)).c_str(),ResultToString(res).c_str());
     }
 }
-int main(int argc,char **argv)
-{
-    rclcpp::init(argc,argv);
-    auto node=std::make_shared<RM2027::sentry_controller>();
-    rclcpp::spin(node);
-    return 0;
-}
+// int main(int argc,char **argv)
+// {
+//     rclcpp::init(argc,argv);
+//     auto node=std::make_shared<RM2027::sentry_controller>();
+//     rclcpp::spin(node);
+//     return 0;
+// }

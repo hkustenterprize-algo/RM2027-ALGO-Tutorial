@@ -13,9 +13,9 @@ ament_auto_find_build_dependencies()
 
 include_directories(include)
 
-ament_auto_add_executable(command_simulator src/command_simulator.cpp)
+# ament_auto_add_executable(command_simulator src/command_simulator.cpp)
 
-ament_auto_add_executable(sentry_controller src/sentry_controller.cpp)
+# ament_auto_add_executable(sentry_controller src/sentry_controller.cpp)
 
 ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
 
@@ -33,6 +33,8 @@ endif()
 find_package(rclcpp_components REQUIRED)
 
 ament_auto_add_library(sentry_sim_components SHARED
+  src/command_simulator.cpp
+  src/sentry_controller.cpp
   src/command_simulator_component.cpp
   src/sentry_controller_component.cpp)
 

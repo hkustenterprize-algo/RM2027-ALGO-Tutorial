@@ -25,10 +25,10 @@ namespace RM2027
         RCLCPP_INFO(get_logger(),"sim_time=%d, tar_pos=%s",message.data[0],PostureToString(static_cast<Posture>(message.data[1])).c_str());
     }
 }
-int main(int argc,char **argv)
-{
-    rclcpp::init(argc,argv);
-    auto node=std::make_shared<RM2027::command_simulator>();
-    rclcpp::spin(node);
-    return 0;
-}
+// int main(int argc,char **argv)
+// {
+//     rclcpp::init(argc,argv);
+//     auto node=std::make_shared<RM2027::command_simulator>();
+//     rclcpp::spin(node);
+//     return 0;
+// }
