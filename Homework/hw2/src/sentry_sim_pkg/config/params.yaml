@@ -1,0 +1,6 @@
+/command_simulator: # 节点名称
+  ros__parameters:
+    publish_period_ms: 2000
+/sentry_controller:
+  ros__parameters:
+    cooldown_sec: 5
