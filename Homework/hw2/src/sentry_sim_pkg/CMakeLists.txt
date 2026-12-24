@@ -30,5 +30,14 @@ if(BUILD_TESTING)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
+find_package(rclcpp_components REQUIRED)
 
+ament_auto_add_library(sentry_sim_components SHARED
+  src/command_simulator_component.cpp
+  src/sentry_controller_component.cpp)
+
+rclcpp_components_register_nodes(sentry_sim_components
+  "RM2027::CommandSimulatorComponent")
+rclcpp_components_register_nodes(sentry_sim_components
+  "RM2027::SentryControllerComponent")
 ament_auto_package(INSTALL_TO_SHARE config launch)

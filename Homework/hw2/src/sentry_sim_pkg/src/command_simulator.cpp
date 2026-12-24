@@ -2,8 +2,8 @@
 
 namespace RM2027
 {
-    command_simulator::command_simulator():
-        Node("command_simulator"),msg_cnt(0),round_offset_sec(0)
+    command_simulator::command_simulator(const rclcpp::NodeOptions& option):
+        Node("command_simulator",option),msg_cnt(0),round_offset_sec(0)
         {
             publish_period_ms_=declare_parameter<int>("publish_period_ms",2000);
             publisher_=create_publisher<std_msgs::msg::Int32MultiArray>

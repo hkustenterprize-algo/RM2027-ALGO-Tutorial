@@ -12,7 +12,7 @@ namespace RM2027
     class sentry_controller: public rclcpp::Node
     {
         public:
-            sentry_controller();
+            sentry_controller(const rclcpp::NodeOptions& option=rclcpp::NodeOptions());
             void subscription_callback(std_msgs::msg::Int32MultiArray::SharedPtr message);
             // SwitchResult switchPosture(int time_ms, Posture target);
     

@@ -2,7 +2,8 @@
 
 namespace RM2027
 {
-    sentry_controller::sentry_controller():Node("sentry_controller"),current_posture_(Posture::MOVE),last_switch_time_ms_(-1),last_valid_time_ms_(-1)
+    sentry_controller::sentry_controller(const rclcpp::NodeOptions& option):
+    Node("sentry_controller",option),current_posture_(Posture::MOVE),last_switch_time_ms_(-1),last_valid_time_ms_(-1)
     {
         cooldown_sec_=declare_parameter<int>("cooldown_sec",5);
         subscription_=create_subscription<std_msgs::msg::Int32MultiArray>

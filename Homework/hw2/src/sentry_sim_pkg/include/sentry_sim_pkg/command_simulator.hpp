@@ -12,7 +12,7 @@ namespace RM2027
     class command_simulator: public rclcpp::Node
     {
         public:
-            command_simulator();
+            command_simulator(const rclcpp::NodeOptions& option=rclcpp::NodeOptions());
             void publish_callback();
     
         private:
