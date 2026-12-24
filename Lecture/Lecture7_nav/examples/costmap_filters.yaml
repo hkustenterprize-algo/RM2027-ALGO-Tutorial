@@ -1,0 +1,8 @@
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      filters: ["keepout_filter", "speed_filter"]
+      keepout_filter:
+        plugin: "nav2_costmap_2d::KeepoutFilter"
+      speed_filter:
+        plugin: "nav2_costmap_2d::SpeedFilter"
