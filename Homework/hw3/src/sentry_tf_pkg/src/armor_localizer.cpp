@@ -69,7 +69,7 @@ ArmorLocalizer::ArmorLocalizer() : rclcpp::Node("armor_localizer") {
 
             } catch (tf2::TransformException &e) {
               RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
-                                   "transform error");
+                                   "transform error: %s", e.what());
             }
             return;
           });
@@ -121,6 +121,8 @@ ArmorLocalizer::ArmorLocalizer() : rclcpp::Node("armor_localizer") {
                   "[FK Check] Angle errors: %f; Translation error: %f; %s",
                   rotation_error, translation_error, result.c_str());
     } catch (const tf2::TransformException &e) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+                           "transform error: %s", e.what());
       return;
     }
   });

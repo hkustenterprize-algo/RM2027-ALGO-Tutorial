@@ -26,7 +26,6 @@ private:
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
-  rclcpp::TimerBase::SharedPtr tf_timer_;
 
   rclcpp::Time start_;
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr publisher_;

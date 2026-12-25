@@ -6,7 +6,6 @@
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 #include <memory>
-#include <queue>
 #include <tf2_ros/buffer.hpp>
 #include <tf2_ros/transform_listener.hpp>
 

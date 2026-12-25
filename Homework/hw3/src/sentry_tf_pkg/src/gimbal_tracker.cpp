@@ -1,8 +1,7 @@
 #include "sentry_tf_pkg/gimbal_tracker.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
-#include <Eigen/src/Core/Matrix.h>
-#include <Eigen/src/Geometry/AngleAxis.h>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -42,9 +41,11 @@ GimbalTracker::GimbalTracker() : rclcpp::Node("gimbal_tracker"), start_(now()) {
                   Eigen::AngleAxisd(-yaw, Eigen::Vector3d(0, 0, 1)) * p_base -
                   Eigen::Vector3d(0.5, 0.0, 0.0) -
                   Eigen::Vector3d(-0.1, 0.0, 0.1);
-              ;
-              double pitch = atan2(p_pitch.z(), p_pitch.x()) -
-                             asin(0.05 / std::hypot(p_pitch.z(), p_pitch.x()));
+
+              double pitch =
+                  atan2(p_pitch.z(), p_pitch.x()) -
+                  asin(0.05 /
+                       std::max(0.05, std::hypot(p_pitch.z(), p_pitch.x())));
               constexpr double kPitchLimit = M_PI / 6;
               const double small_pitch =
                   std::clamp(-pitch, -kPitchLimit, kPitchLimit);
@@ -52,7 +53,7 @@ GimbalTracker::GimbalTracker() : rclcpp::Node("gimbal_tracker"), start_(now()) {
               position = {yaw, 0, small_pitch};
 
             } catch (const tf2::TransformException &e) {
-              RCLCPP_WARN(get_logger(), "transform error");
+              RCLCPP_WARN(get_logger(), "transform error: %s", e.what());
             }
           });
 }
