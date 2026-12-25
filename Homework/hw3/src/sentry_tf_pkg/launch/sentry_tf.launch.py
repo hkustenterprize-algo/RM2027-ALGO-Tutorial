@@ -29,7 +29,7 @@ def generate_launch_description():
                 package="robot_state_publisher",
                 executable="robot_state_publisher",
                 parameters=[
-                    {"robot_description": ParameterValue(robot_description, value_type=str)}
+                    {"robot_description": ParameterValue(robot_description, value_type=str), "publish_frequency": 100.0,},
                 ],
                 output="screen",
             ),
@@ -43,11 +43,13 @@ def generate_launch_description():
                 package="sentry_tf_pkg",
                 executable="sentry_motion_node",
                 output="screen",
+                parameters=[params]
             ),
             Node(
                 package="sentry_tf_pkg",
                 executable="armor_localizer",
                 output="screen",
+                parameters=[params]
             ),
             Node(
                 package="rviz2",

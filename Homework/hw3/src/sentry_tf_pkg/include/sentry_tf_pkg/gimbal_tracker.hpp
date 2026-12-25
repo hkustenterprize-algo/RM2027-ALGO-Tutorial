@@ -1,12 +1,9 @@
+#pragma once
 #include "Eigen/Dense"
 #include "Eigen/Geometry"
 #include "rclcpp/rclcpp.hpp"
-#include "sensor_msgs/msg/joint_state.hpp"
-
 #include <geometry_msgs/msg/point_stamped.hpp>
 #include <memory>
-#include <rclcpp/time.hpp>
-#include <rclcpp/timer.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 #include <tf2/exceptions.hpp>
 #include <tf2/time.hpp>
@@ -17,13 +14,12 @@
 #include <visualization_msgs/msg/marker.hpp>
 
 namespace RM2027 {
-class GimbleTracker : public rclcpp::Node {
+class GimbalTracker : public rclcpp::Node {
 public:
-  GimbleTracker();
+  GimbalTracker();
 
 private:
   void publish_joint_state();
-  void lookup_transform_head();
 
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr
       in_world_subscription_;
@@ -33,10 +29,6 @@ private:
   rclcpp::TimerBase::SharedPtr tf_timer_;
 
   rclcpp::Time start_;
-  std::queue<std::pair<const sensor_msgs::msg::JointState, const rclcpp::Time>>
-      cache;
-  rclcpp::TimerBase::SharedPtr timer_;
-
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr publisher_;
 
   std::unique_ptr<tf2_ros::TransformBroadcaster> broadcaster_;

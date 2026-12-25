@@ -1,3 +1,4 @@
+#pragma once
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
@@ -26,11 +27,9 @@ private:
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
-  rclcpp::TimerBase::SharedPtr tf_timer_;
 
-  rclcpp::Time start_;
-  std::queue<std::pair<const sensor_msgs::msg::JointState, const rclcpp::Time>>
-      cache;
+  sensor_msgs::msg::JointState::SharedPtr prev_last_state_;
+  sensor_msgs::msg::JointState::SharedPtr last_state_;
   rclcpp::TimerBase::SharedPtr timer_;
 };
 } // namespace RM2027

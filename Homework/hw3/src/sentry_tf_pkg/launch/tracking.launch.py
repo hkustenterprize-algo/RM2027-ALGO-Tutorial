@@ -29,25 +29,28 @@ def generate_launch_description():
                 package="robot_state_publisher",
                 executable="robot_state_publisher",
                 parameters=[
-                    {"robot_description": ParameterValue(robot_description, value_type=str)}
+                    {"robot_description": ParameterValue(robot_description, value_type=str), "publish_frequency": 100.0,}
                 ],
                 output="screen",
             ),
             Node(
                 package="sentry_tf_pkg",
                 executable="gimbal_tracker",
+                parameters=[params],
                 output="screen",
             ),
             Node(
                 package="sentry_tf_pkg",
                 executable="fake_vision_detector",
                 output="screen",
-                parameters=[params],
+                parameters=[params,
+                             {"moving_target": True},],
             ),
             Node(
                 package="sentry_tf_pkg",
                 executable="armor_localizer",
                 output="screen",
+                parameters=[params],
             ),
             Node(
                 package="rviz2",

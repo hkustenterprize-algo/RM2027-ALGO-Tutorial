@@ -15,15 +15,9 @@ SentryMotion::SentryMotion()
   broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
   publisher_ =
       create_publisher<sensor_msgs::msg::JointState>("/joint_states", 10);
-  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
-  tf_listener_ =
-      std::make_unique<tf2_ros::TransformListener>(*tf_buffer_, this, false);
 
   publish_timer_ = create_wall_timer(std::chrono::milliseconds(50),
                                      [this]() { publish_joint_state(); });
-
-  tf_timer_ = create_wall_timer(std::chrono::seconds(1),
-                                [this]() { lookup_transform_head(); });
 }
 
 void SentryMotion::publish_joint_state() {
@@ -50,30 +44,12 @@ void SentryMotion::publish_joint_state() {
   broadcaster_->sendTransform(transform);
 }
 
-void SentryMotion::lookup_transform_head() {
-  try {
-    // 查询末端(pitch)坐标系相对于主云台的最新位姿。
-    const auto transform = tf_buffer_->lookupTransform(
-        "main_gimbal_link", "small_pitch_link", tf2::TimePointZero);
-    const auto &position = transform.transform.translation;
-    const auto &rotation = transform.transform.rotation;
-    RCLCPP_INFO(
-        get_logger(),
-        "small_pitch_link in main_gimbal_link: position=(%.3f, %.3f, %.3f), "
-        "quaternion=(x=%.3f, y=%.3f, z=%.3f, w=%.3f)",
-        position.x, position.y, position.z, rotation.x, rotation.y, rotation.z,
-        rotation.w);
-  } catch (const tf2::TransformException &ex) {
-    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "等待机器人 TF: %s",
-                         ex.what());
-  }
-}
-
 } // namespace RM2027
 
 int main(int argc, char **argv) {
   rclcpp::init(argc, argv);
   auto node = std::make_shared<RM2027::SentryMotion>();
   rclcpp::spin(node);
+  rclcpp::shutdown();
   return 0;
 }

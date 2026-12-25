@@ -1,8 +1,7 @@
+#pragma once
 #include "Eigen/Dense"
 #include "Eigen/Geometry"
 #include "rclcpp/rclcpp.hpp"
-#include "sensor_msgs/msg/joint_state.hpp"
-
 #include <memory>
 #include <rclcpp/time.hpp>
 #include <rclcpp/timer.hpp>
@@ -20,15 +19,11 @@ public:
 
 private:
   void publish_joint_state();
-  void lookup_transform_head();
   rclcpp::Time start_;
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr publisher_;
 
   std::unique_ptr<tf2_ros::TransformBroadcaster> broadcaster_;
-  std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
-  std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
 
   rclcpp::TimerBase::SharedPtr publish_timer_;
-  rclcpp::TimerBase::SharedPtr tf_timer_;
 };
 } // namespace RM2027
