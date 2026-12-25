@@ -1,5 +1,5 @@
 #pragma once
-#include<sentry_sim_pkg/command_simulator.hpp>
+#include<sentry_sim_pkg/custom_command_simulator.hpp>
 
 namespace RM2027
 {

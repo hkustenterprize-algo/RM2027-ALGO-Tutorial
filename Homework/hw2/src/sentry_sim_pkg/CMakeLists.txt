@@ -19,6 +19,9 @@ include_directories(include)
 
 ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
 
+# ament_auto_add_executable(custom_command_simulator src/custom_command_simulator.cpp)
+# ament_auto_add_executable(custom_sentry_controller src/custom_sentry_controller.cpp)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
@@ -33,8 +36,8 @@ endif()
 find_package(rclcpp_components REQUIRED)
 
 ament_auto_add_library(sentry_sim_components SHARED
-  src/command_simulator.cpp
-  src/sentry_controller.cpp
+  src/custom_command_simulator.cpp
+  src/custom_sentry_controller.cpp
   src/command_simulator_component.cpp
   src/sentry_controller_component.cpp)
 
