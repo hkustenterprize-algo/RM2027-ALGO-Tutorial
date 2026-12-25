@@ -127,6 +127,7 @@ private:
 class Infantry : public Robot
 {
 public:
+    //初始化 Infantry 对象，并继承 Robot
     explicit Infantry(int _id, double _x = 0.0, double _y = 0.0) : Robot(_id, _x, _y), mark_progress_(0.0), mark_delta_(0.0), last_accuracy_(MarkAccuracy::ERROR)
     {
         std::cout << "[Infantry " << id() << "] 构造 pos=(" << x() << ", " << y() << ")\n";
@@ -137,6 +138,7 @@ public:
         std::cout << "[Infantry " << id() << "] 析构" << "\n";
     }
 
+    //更新雷达标记进度并返回准确度等级
     MarkAccuracy updateRadarMark(double est_x, double est_y)
     {
         double d = distanceTo(est_x, est_y);
@@ -172,11 +174,13 @@ public:
 
     }
 
+    //返回当前标记进度
     double markProgress() const
     {
         return mark_progress_;
     }
 
+    //返回当前易伤百分比
     int vulnerablePercent() const
     {
         if (mark_progress_ >= 120) return 20;
@@ -199,7 +203,7 @@ private:
 class Sentry : public Robot
 {
 public:
-
+    //初始化 Sentry 对象，并继承 Robot
     Sentry(int _id, double _x = 0.0, double _y = 0.0) : 
     Robot(_id, _x, _y), last_valid_time_ms_(0), last_switch_time_ms_(0), current_posture_(Posture::MOVE)
     {
@@ -211,6 +215,7 @@ public:
         std::cout << "[Sentry " << id() << "] 析构" << "\n";
     }
 
+    //姿势切换
     SwitchResult switchPosture(int time_ms, Posture target)
     {
         if (time_ms < 0 || time_ms < last_valid_time_ms_) return SwitchResult::INVALID_TIME;
@@ -224,17 +229,20 @@ public:
 
     }
 
+    //返回当前姿势
     Posture currentPosture() const 
     {
         return current_posture_;
     }
 
+    //判断是否应该攻击目标
     bool shouldEngageTarget(const RadarAlert& alert) const
     {
         if (alert.vulnerable_pct >= 15 && distanceTo(alert.target_x, alert.target_y) < kEngageRangeM) return true;
         else return false;
     }
 
+    //姿势转换为字符串
     static std::string postureToString(Posture p)
     {
         switch (p) {
@@ -245,6 +253,7 @@ public:
         return "UNKNOWN";
     }
 
+    //切换结果转换为字符串
     static std::string resultToString(SwitchResult r)
     {
         switch (r) {
@@ -256,6 +265,7 @@ public:
         return "UNKNOWN";
     }
 
+    //默认效果摘要
     static std::string defaultEffect(Posture p)
     {
         switch (p) {
@@ -289,7 +299,7 @@ private:
 class Radar : public Robot
 {
 public:
-
+    //初始化 Radar 对象，并继承 Robot
     Radar(int _id, double _x, double _y, std::shared_ptr<HistoryBuffer<RadarAlert>> alert_channel):
     Robot(_id, _x, _y), alert_channel_(std::move(alert_channel))
     {
@@ -301,6 +311,7 @@ public:
         std::cout << "[Radar " << id() << "] 析构" << "\n";
     }
 
+    //处理雷达报告
     bool processReport(int time_ms,
                        const std::shared_ptr<Infantry>& target,
                        double est_x, double est_y,
@@ -379,6 +390,7 @@ int main()
     //   3) 用 std::vector<std::shared_ptr<RM2027::Infantry>> 管理敌方 3 号 (8.0, 5.0) 和 4 号 (15.0, 15.0) 步兵
     //   4) 创建切换日志缓冲区 RM2027::HistoryBuffer<RM2027::SwitchRecord> switch_log
 
+    //创建哨兵对象并转移所有权
     std::unique_ptr<RM2027::Sentry> Sentry = std::make_unique<RM2027::Sentry>(7, 5.0, 5.0);
     std::unique_ptr<RM2027::Sentry> sentry = std::move(Sentry);
     if (Sentry == nullptr)
@@ -386,11 +398,13 @@ int main()
         std::cout << "转移后，原 Sentry 为空\n";
     }
 
+    //创建共享预警信道和雷达对象
     std::shared_ptr<RM2027::HistoryBuffer<RM2027::RadarAlert>> alert_channel = std::make_shared<RM2027::HistoryBuffer<RM2027::RadarAlert>>();
     std::cout << "alert_channel.use_count() = " << alert_channel.use_count() << std::endl;
     std::unique_ptr<RM2027::Radar> radar = std::make_unique<RM2027::Radar>(9, 0.0, 0.0, alert_channel);
     std::cout << "alert_channel.use_count() = " << alert_channel.use_count() << std::endl;
 
+    //创建敌方步兵对象
     std::vector<std::shared_ptr<RM2027::Infantry>> infantrys;
     infantrys.push_back(std::make_shared<RM2027::Infantry>(3, 8.0, 5.0));
     infantrys.push_back(std::make_shared<RM2027::Infantry>(4, 15.0, 15.0));
@@ -418,7 +432,6 @@ int main()
             }
             if (!target) continue;
 
-            // 只调用一次 processReport
             RM2027::RadarAlert alert{};
             if (radar->processReport(ev.time_ms, target, ev.x, ev.y, alert))
             {
@@ -448,7 +461,7 @@ int main()
     //   - 输出切换统计汇总、雷达累计预警条数、两台敌方步兵最终 P 与易伤
     //   - 依次调用 radar.reset() 和 alert_channel.reset()，观察 alert_channel.use_count() (2 -> 1 -> 0)
 
-        const int sentry_id = sentry->id(); // 7
+    const int sentry_id = sentry->id();
     auto printSwitchRecord = [sentry_id](const RM2027::SwitchRecord& rec)
     {
         std::cout << "[Sentry " << sentry_id << "] "
