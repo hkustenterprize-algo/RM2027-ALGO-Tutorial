@@ -76,6 +76,23 @@
     </joint>
 
     <!-- TODO (任务 1)：在下方新增自瞄相机连杆 camera_link（含 visual）及 fixed 关节 camera_joint -->
+    <link name="camera_link">
+        <visual>
+            <origin xyz="0.1 0 0" rpy="0 0 0" />
+            <geometry>
+                <box size="0.1 0.07 0.07" />
+            </geometry>
+            <material name="camera_yellow">
+                <color rgba="1.0 1.0 0.0 1" />
+            </material>
+        </visual>
+    </link>
+
+    <joint name="camera_joint" type="fixed">
+        <parent link="small_pitch_link" />
+        <child link="camera_link" />
+        <origin xyz="0.12 0.0 0.05" rpy="0 0 0" />
+    </joint>
     <!-- 要求：parent="small_pitch_link"，child="camera_link"，origin xyz="0.12 0.0 0.05" rpy="0 0 0" -->
 
 </robot>
