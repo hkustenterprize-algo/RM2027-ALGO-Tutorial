@@ -40,7 +40,14 @@ ament_auto_add_executable(command_simulator
 ament_auto_add_executable(sentry_controller
   src/sentry_controller.cpp
   src/sentry_controller_component.cpp)
+
 ament_auto_add_executable(sentry_monitor src/sentry_monitor.cpp)
+
+ament_auto_add_executable(custom_command_simulator
+  src/custom_command_simulator.cpp)
+
+ament_auto_add_executable(custom_sentry_controller
+  src/custom_sentry_controller.cpp)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
