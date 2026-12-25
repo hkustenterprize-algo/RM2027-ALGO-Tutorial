@@ -49,6 +49,9 @@ ament_auto_add_executable(custom_command_simulator
 ament_auto_add_executable(custom_sentry_controller
   src/custom_sentry_controller.cpp)
 
+
+set(AMENT_CMAKE_SYMLINK_INSTALL ON)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
 
