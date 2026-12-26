@@ -15,7 +15,9 @@
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <nav_msgs/msg/occupancy_grid.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <pcl_conversions/pcl_conversions.h>
@@ -121,6 +123,10 @@ public:
     odometry_pub_ = create_publisher<nav_msgs::msg::Odometry>("odometry", 10);
     marker_pub_ =
         create_publisher<visualization_msgs::msg::Marker>("simulation/true_pose", static_qos);
+    gt_path_pub_ = create_publisher<nav_msgs::msg::Path>("gt_path", 10);
+    odom_path_pub_ = create_publisher<nav_msgs::msg::Path>("odom_path", 10);
+    gt_path_.header.frame_id = map_frame_;
+    odom_path_.header.frame_id = map_frame_;
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
 
     setInitialPose();
@@ -674,6 +680,28 @@ private:
     marker.color.b = 0.2F;
     marker.color.a = 1.0F;
     marker_pub_->publish(marker);
+    appendAndPublishPath(gt_path_, gt_path_pub_, stamp, pose);
+    appendAndPublishPath(odom_path_, odom_path_pub_, stamp, odometry_pose_);
+  }
+
+  void appendAndPublishPath(nav_msgs::msg::Path& path,
+                            const rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr& pub,
+                            const rclcpp::Time& stamp, const Pose2D& p) {
+    geometry_msgs::msg::PoseStamped ps;
+    ps.header.stamp = stamp;
+    ps.header.frame_id = map_frame_;
+    ps.pose.position.x = p.x;
+    ps.pose.position.y = p.y;
+    ps.pose.position.z = sensor_height_;
+    const Eigen::Quaterniond q(Eigen::AngleAxisd(p.yaw, Eigen::Vector3d::UnitZ()));
+    ps.pose.orientation.x = q.x();
+    ps.pose.orientation.y = q.y();
+    ps.pose.orientation.z = q.z();
+    ps.pose.orientation.w = q.w();
+    path.header.stamp = stamp;
+    path.poses.push_back(ps);
+    if (path.poses.size() > 600) path.poses.erase(path.poses.begin());
+    pub->publish(path);
   }
 
   void updateCurrentPoseForMarker() {
@@ -750,6 +778,10 @@ private:
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr accumulated_scan_pub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odometry_pub_;
   rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr marker_pub_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr gt_path_pub_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr odom_path_pub_;
+  nav_msgs::msg::Path gt_path_;
+  nav_msgs::msg::Path odom_path_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   rclcpp::TimerBase::SharedPtr warmup_timer_;
   rclcpp::TimerBase::SharedPtr waypoint_timer_;

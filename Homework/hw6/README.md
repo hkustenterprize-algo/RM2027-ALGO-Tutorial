@@ -68,6 +68,8 @@
 | `/simulation/scan_accumulated` | `sensor_msgs/msg/PointCloud2` | `base_link` | 1 Hz、每帧 2000 点的累积点云。 |
 | `/odometry` | `nav_msgs/msg/Odometry` | `odom` | 100 Hz 模拟里程计，包含缓慢漂移。 |
 | `/simulation/true_pose` | `visualization_msgs/msg/Marker` | `map` | 真实位姿箭头。 |
+| `/gt_path` | `nav_msgs/msg/Path` | `map` | 真实轨迹（RViz 白线）。 |
+| `/odom_path` | `nav_msgs/msg/Path` | `map` | 纯模拟里程计轨迹（RViz 红线，用于直观对比漂移）。 |
 | `/tf` | `tf2_msgs/msg/TFMessage` | — | 仿真发布 `odom -> base_link`，定位节点发布 `map -> odom`。 |
 
 ## 依赖

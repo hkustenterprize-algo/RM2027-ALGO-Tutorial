@@ -103,6 +103,15 @@ public:
     // 同一个 TF 对只能由一个节点发布，并处理 TF 查询失败的情况。
     // ============================================================================
 
+    // TF 发布器（发 map -> odom）和监听器（查 odom -> base_link）已初始化好；
+    // 未实现 TODO 前默认以 10 Hz 广播单位阵 map -> odom，方便先在 RViz2 中观察模拟里程计漂移。
+    tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+    tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
+    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+    tf_timer_ = create_wall_timer(std::chrono::milliseconds(100), [this]() {
+      publishTransform(now(), map_frame_, odom_frame_, last_map_to_odom_);
+    });
+
     pointcloud_subscription_ = create_subscription<sensor_msgs::msg::PointCloud2>(
         scan_topic_, rclcpp::SensorDataQoS(),
         [this](const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg) { pointCloudCallback(msg); });
@@ -112,6 +121,33 @@ public:
   }
 
 private:
+  // 工具函数：把 PCL 点云转为 small_gicp 点云（可直接在任务 1 / 任务 3 中调用）
+  static std::shared_ptr<small_gicp::PointCloud> pclToSmallGicp(
+      const pcl::PointCloud<pcl::PointXYZ>& pcl_cloud) {
+    std::vector<Eigen::Vector3d> pts;
+    pts.reserve(pcl_cloud.size());
+    for (const auto& p : pcl_cloud.points) pts.emplace_back(p.x, p.y, p.z);
+    return std::make_shared<small_gicp::PointCloud>(pts);
+  }
+
+  // 工具函数：把 Eigen::Isometry3d 发布为 TF TransformStamped（可在任务 3 中直接调用）
+  void publishTransform(const rclcpp::Time& stamp, const std::string& parent_frame,
+                        const std::string& child_frame, const Eigen::Isometry3d& T) {
+    geometry_msgs::msg::TransformStamped tf_msg;
+    tf_msg.header.stamp = stamp;
+    tf_msg.header.frame_id = parent_frame;
+    tf_msg.child_frame_id = child_frame;
+    tf_msg.transform.translation.x = T.translation().x();
+    tf_msg.transform.translation.y = T.translation().y();
+    tf_msg.transform.translation.z = T.translation().z();
+    const Eigen::Quaterniond q(T.linear());
+    tf_msg.transform.rotation.x = q.x();
+    tf_msg.transform.rotation.y = q.y();
+    tf_msg.transform.rotation.z = q.z();
+    tf_msg.transform.rotation.w = q.w();
+    tf_broadcaster_->sendTransform(tf_msg);
+  }
+
   void pointCloudCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg) {
     // ============================================================================
     // TODO(学生) 任务 3：用静态地图做 GICP 定位并发布 TF。
@@ -154,7 +190,7 @@ private:
     //        initial_guess = last_map_to_odom_ * odom_to_base;
     //      }
     //      auto result = registration_.align(
-    //          *target_cloud_, *source_cloud_, *target_tree_, initial_guess);
+    //          *target_cloud_, *source_cloud, *target_tree_, initial_guess);
     //
     //    查询时使用扫描消息的时间戳，不要用当前时间；odom_tf_timeout_ 给出
     //    允许等待的时间。查询失败（例如 TF 尚未到达）时捕获
@@ -205,6 +241,7 @@ private:
   Eigen::Isometry3d last_map_to_odom_ = Eigen::Isometry3d::Identity();
   bool have_map_to_odom_ = false;
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pointcloud_subscription_;
+  rclcpp::TimerBase::SharedPtr tf_timer_;
 };
 
 int main(int argc, char** argv) {
