@@ -15,55 +15,59 @@
 #include <tf2_ros/transform_listener.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
-namespace RM2027
-{
+namespace RM2027 {
 
 // 虚拟视觉检测节点（模拟 Lecture 4 的单目识别 + PnP 解算输出）
-// 给定敌方步兵装甲板在 world 系下的真实位置，结合当前 TF 实时计算它在相机坐标系下的 3D 坐标，
-// 发布到 /armor/in_camera，并在 RViz2 中以半透明绿球显示真值位置供对比验收。
-class FakeVisionDetector : public rclcpp::Node
-{
+// 给定敌方步兵装甲板在 world 系下的真实位置，结合当前 TF
+// 实时计算它在相机坐标系下的 3D 坐标， 发布到 /armor/in_camera，并在 RViz2
+// 中以半透明绿球显示真值位置供对比验收。
+class FakeVisionDetector : public rclcpp::Node {
 public:
   FakeVisionDetector()
-  : Node("fake_vision_detector"), start_time_(this->now())
-  {
+      : Node("fake_vision_detector"), start_time_(this->now()) {
     target_world_xyz_ = this->declare_parameter<std::vector<double>>(
-      "target_world_xyz", {3.0, 1.0, 0.5});
+        "target_world_xyz", {3.0, 1.0, 0.5});
     moving_target_ = this->declare_parameter<bool>("moving_target", false);
-    camera_frame_ = this->declare_parameter<std::string>("camera_frame", "camera_link");
-    const double publish_rate_hz = this->declare_parameter<double>("publish_rate_hz", 10.0);
+    camera_frame_ =
+        this->declare_parameter<std::string>("camera_frame", "camera_link");
+    const double publish_rate_hz =
+        this->declare_parameter<double>("publish_rate_hz", 10.0);
 
     if (target_world_xyz_.size() != 3) {
-      RCLCPP_WARN(
-        this->get_logger(),
-        "Parameter target_world_xyz must have 3 elements, falling back to [3.0, 1.0, 0.5]");
+      RCLCPP_WARN(this->get_logger(),
+                  "Parameter target_world_xyz must have 3 elements, falling "
+                  "back to [3.0, 1.0, 0.5]");
       target_world_xyz_ = {3.0, 1.0, 0.5};
     }
 
-    armor_pub_ = this->create_publisher<geometry_msgs::msg::PointStamped>("/armor/in_camera", 10);
-    gt_marker_pub_ = this->create_publisher<visualization_msgs::msg::Marker>("/armor/gt_marker", 10);
+    armor_pub_ = this->create_publisher<geometry_msgs::msg::PointStamped>(
+        "/armor/in_camera", 10);
+    gt_marker_pub_ = this->create_publisher<visualization_msgs::msg::Marker>(
+        "/armor/gt_marker", 10);
 
     tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
-    tf_listener_ = std::make_unique<tf2_ros::TransformListener>(*tf_buffer_, this, false);
+    tf_listener_ =
+        std::make_unique<tf2_ros::TransformListener>(*tf_buffer_, this, false);
 
-    const auto period = std::chrono::duration<double>(1.0 / std::max(publish_rate_hz, 1.0));
+    const auto period =
+        std::chrono::duration<double>(1.0 / std::max(publish_rate_hz, 1.0));
     timer_ = this->create_wall_timer(
-      std::chrono::duration_cast<std::chrono::milliseconds>(period),
-      [this]() { publishObservation(); });
+        std::chrono::duration_cast<std::chrono::milliseconds>(period),
+        [this]() { publishObservation(); });
 
-    RCLCPP_INFO(
-      this->get_logger(),
-      "FakeVisionDetector started: camera_frame='%s', moving_target=%s, target_world=(%.2f, %.2f, %.2f)",
-      camera_frame_.c_str(), moving_target_ ? "true" : "false",
-      target_world_xyz_[0], target_world_xyz_[1], target_world_xyz_[2]);
+    RCLCPP_INFO(this->get_logger(),
+                "FakeVisionDetector started: camera_frame='%s', "
+                "moving_target=%s, target_world=(%.2f, %.2f, %.2f)",
+                camera_frame_.c_str(), moving_target_ ? "true" : "false",
+                target_world_xyz_[0], target_world_xyz_[1],
+                target_world_xyz_[2]);
   }
 
 private:
-  Eigen::Vector3d computeGroundTruthWorld(double elapsed_sec) const
-  {
+  Eigen::Vector3d computeGroundTruthWorld(double elapsed_sec) const {
     if (!moving_target_) {
-      return Eigen::Vector3d(
-        target_world_xyz_[0], target_world_xyz_[1], target_world_xyz_[2]);
+      return Eigen::Vector3d(target_world_xyz_[0], target_world_xyz_[1],
+                             target_world_xyz_[2]);
     }
     // 敌方步兵绕场巡逻轨迹（Bonus 使用）
     const double x = 2.5 * std::cos(0.4 * elapsed_sec);
@@ -72,8 +76,7 @@ private:
     return Eigen::Vector3d(x, y, z);
   }
 
-  void publishObservation()
-  {
+  void publishObservation() {
     const auto now = this->now();
     const double elapsed = (now - start_time_).seconds();
     const Eigen::Vector3d p_world_gt = computeGroundTruthWorld(elapsed);
@@ -101,7 +104,8 @@ private:
 
     try {
       // 查询 world 在 camera_frame 中的位姿 T_{cam, world}
-      const auto tf = tf_buffer_->lookupTransform(camera_frame_, "world", tf2::TimePointZero);
+      const auto tf = tf_buffer_->lookupTransform(camera_frame_, "world",
+                                                  tf2::TimePointZero);
       const Eigen::Isometry3d T_cam_world = tf2::transformToEigen(tf);
       const Eigen::Vector3d p_cam = T_cam_world * p_world_gt;
 
@@ -112,10 +116,10 @@ private:
       msg.point.y = p_cam.y();
       msg.point.z = p_cam.z();
       armor_pub_->publish(msg);
-    } catch (const tf2::TransformException & ex) {
-      RCLCPP_WARN_THROTTLE(
-        this->get_logger(), *this->get_clock(), 3000,
-        "Waiting for transform world -> %s: %s", camera_frame_.c_str(), ex.what());
+    } catch (const tf2::TransformException &ex) {
+      RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 3000,
+                           "Waiting for transform world -> %s: %s",
+                           camera_frame_.c_str(), ex.what());
     }
   }
 
@@ -131,10 +135,9 @@ private:
   rclcpp::TimerBase::SharedPtr timer_;
 };
 
-}  // namespace RM2027
+} // namespace RM2027
 
-int main(int argc, char ** argv)
-{
+int main(int argc, char **argv) {
   rclcpp::init(argc, argv);
   rclcpp::spin(std::make_shared<RM2027::FakeVisionDetector>());
   rclcpp::shutdown();
