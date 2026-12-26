@@ -1,0 +1,99 @@
+<?xml version="1.0"?>
+<robot name="mini_sentry">
+
+    <!-- 底盘 -->
+    <link name="base_link">
+        <visual>
+            <origin xyz="0 0 -0.1" rpy="0 0 0" />
+            <geometry>
+                <box size="0.35 0.3 0.2" />
+            </geometry>
+            <material name="base_gray">
+                <color rgba="0.3 0.3 0.3 1" />
+            </material>
+        </visual>
+    </link>
+
+    <!-- 主云台：绕 z 无限旋转 -->
+    <link name="main_gimbal_link">
+        <visual>
+            <origin xyz="0.25 0 0" rpy="0 0 0" />
+            <geometry>
+                <box size="0.5 0.12 0.1" />
+            </geometry>
+            <material name="main_blue">
+                <color rgba="0.2 0.4 0.8 1" />
+            </material>
+        </visual>
+    </link>
+
+    <joint name="main_gimbal_joint" type="continuous">
+        <parent link="base_link" />
+        <child link="main_gimbal_link" />
+        <axis xyz="0 0 1" />
+        <limit effort="10" velocity="10" />
+    </joint>
+
+    <!-- 小 yaw：绕 z，±35° -->
+    <link name="small_yaw_link">
+        <visual>
+            <geometry>
+                <cylinder radius="0.1" length="0.08" />
+            </geometry>
+            <material name="yaw_orange">
+                <color rgba="0.9 0.5 0.1 1" />
+            </material>
+        </visual>
+    </link>
+
+    <joint name="small_yaw_joint" type="revolute">
+        <parent link="main_gimbal_link" />
+        <child link="small_yaw_link" />
+        <origin xyz="0.5 0 0" rpy="0 0 0" />
+        <axis xyz="0 0 1" />
+        <limit lower="-0.610865" upper="0.610865" effort="10" velocity="10" />
+    </joint>
+
+    <!-- 小 pitch：绕 y，±30° -->
+    <link name="small_pitch_link">
+        <visual>
+            <origin xyz="0.1 0 0" rpy="0 0 0" />
+            <geometry>
+                <box size="0.3 0.16 0.12" />
+            </geometry>
+            <material name="pitch_red">
+                <color rgba="0.8 0.2 0.2 1" />
+            </material>
+        </visual>
+    </link>
+
+    <joint name="small_pitch_joint" type="revolute">
+        <parent link="small_yaw_link" />
+        <child link="small_pitch_link" />
+        <origin xyz="-0.1 0 0.1" rpy="0 0 0" />
+        <axis xyz="0 1 0" />
+        <limit lower="-0.523599" upper="0.523599" effort="10" velocity="10" />
+    </joint>
+
+    <!-- TODO (任务 1)：在下方新增自瞄相机连杆 camera_link（含 visual）及 fixed 关节 camera_joint -->
+    <!-- 要求：parent="small_pitch_link"，child="camera_link"，origin xyz="0.12 0.0 0.05" rpy="0 0 0" -->
+
+    <link name="camera_link">
+        <visual>
+            <origin xyz="0 0 0" rpy="0 0 0" />
+            <geometry>
+                <box size="0.05 0.05 0.05" />
+            </geometry>
+            <material name="camera_black">
+                <color rgba="0.1 0.1 0.1 1.0" />
+            </material>
+        </visual>
+    </link>
+
+<joint name="camera_joint" type="fixed">
+    <parent link="small_pitch_link" />
+    <child link="camera_link" />
+    <origin xyz="0.12 0.0 0.05" rpy="0 0 0" />
+</joint>
+    
+</robot>
