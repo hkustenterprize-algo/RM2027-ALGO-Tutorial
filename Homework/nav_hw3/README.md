@@ -1,10 +1,10 @@
-# hw8 导航作业：全向底盘随机路径仿真与 Nav2 MPC 控制器插件
+# nav_hw3 导航作业：全向底盘随机路径仿真与 Nav2 MPC 控制器插件
 
 这个包提供了一套已经写好的全向底盘仿真器、一个用到 `nav2_core::Controller`
 接口的 MPC 控制器插件骨架，以及对应的 launch 和 RViz2 配置。学生需要完成插件
 中的系统模型、参数读取和 Nav2 接口。
 
-包名是 `hw8_mpc_controller`。它不需要静态地图和激光雷达：仿真器在平面上产生
+包名是 `nav_hw3_mpc_controller`。它不需要静态地图和激光雷达：仿真器在平面上产生
 随机、不自交的路径，机器人是带速度限制和小控制延迟的全向底盘；控制器服务器
 （Controller Server）只加载一个 MPC 控制器插件，不使用规划器、行为树或代价
 地图。
@@ -14,13 +14,13 @@
 | 文件 | 作用 |
 | --- | --- |
 | `src/simulation_node.cpp` | 已完成。生成随机不自交路径，模拟全向底盘运动和速度指令延迟，发布 TF、里程计、真值位姿和 marker，并用 `/follow_path` action 把路径交给控制器服务器。 |
-| `src/hw8_mpc_controller.cpp` | **需要学生补全**。Nav2 控制器插件：读取配置、保存路径、计算速度指令。 |
+| `src/nav_hw3_mpc_controller.cpp` | **需要学生补全**。Nav2 控制器插件：读取配置、保存路径、计算速度指令。 |
 | `src/mpc_solver.cpp` | **需要学生补全系统模型**。QP 的代价、约束和 OSQP 调用已经写好，只缺 `computeDynamics()` 中的离散模型矩阵。 |
-| `include/hw8_mpc_controller/...` | 插件和求解器的头文件，给出了状态/控制量定义和所有配置字段。 |
-| `config/hw8.yaml` | 仿真参数、Controller Server 和 local costmap 已经配置好；`FollowPath` 下的 MPC 参数由学生填写。 |
-| `launch/hw8.launch.py` | 已完成的 launch 文件。启动仿真器、独立的 Controller Server、Lifecycle Manager 和 RViz2。 |
-| `rviz/hw8.rviz` | 已完成的 RViz2 配置，显示机器人、参考路径和已经走过的轨迹。 |
-| `hw8_mpc_controller.xml` | 插件描述文件，把 `hw8_mpc_controller::MpcController` 注册为 `nav2_core::Controller` 插件。 |
+| `include/nav_hw3_mpc_controller/...` | 插件和求解器的头文件，给出了状态/控制量定义和所有配置字段。 |
+| `config/nav_hw3.yaml` | 仿真参数、Controller Server 和 local costmap 已经配置好；`FollowPath` 下的 MPC 参数由学生填写。 |
+| `launch/nav_hw3.launch.py` | 已完成的 launch 文件。启动仿真器、独立的 Controller Server、Lifecycle Manager 和 RViz2。 |
+| `rviz/nav_hw3.rviz` | 已完成的 RViz2 配置，显示机器人、参考路径和已经走过的轨迹。 |
+| `nav_hw3_mpc_controller.xml` | 插件描述文件，把 `nav_hw3_mpc_controller::MpcController` 注册为 `nav2_core::Controller` 插件。 |
 
 ## 仿真器
 
@@ -59,7 +59,7 @@ Controller Server 使用唯一加载的插件。路径完成后（或失败后�
 采样；整条路径会按 `path_resolution` 加密后发布。因此每条路径都不自交。
 
 需要强调的是：Controller Server 本身只关心 `FollowPath` action 和 TF/里程计，
-它并不知道路径是仿真器随机生成的。这与 hw7 中由 BT Navigator 调用 Controller
+它并不知道路径是仿真器随机生成的。这与 nav_hw2 中由 BT Navigator 调用 Controller
 Server 的方式不同，但插件接口（`configure`、`setPlan`、
 `computeVelocityCommands`、`setSpeedLimit`）完全一样。
 
@@ -146,17 +146,17 @@ Nav2 插件接口、Eigen 和 OSQP 等依赖，可以直接用 `rosdep` 安装�
 
 ```bash
 mkdir -p ~/ros2_ws/src
-ln -s /absolute/path/to/hw8 ~/ros2_ws/src/hw8_mpc_controller
+ln -s /absolute/path/to/nav_hw3 ~/ros2_ws/src/nav_hw3_mpc_controller
 
 cd ~/ros2_ws
 source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
-colcon build --packages-select hw8_mpc_controller --symlink-install
+colcon build --packages-select nav_hw3_mpc_controller --symlink-install
 source install/setup.bash
 ```
 
 上面的 `rosdep install` 是在 `~/ros2_ws` 目录下执行的，所以使用
-`--from-paths src`。如果你直接停在 `hw8` 包目录里执行，则改用
+`--from-paths src`。如果你直接停在 `nav_hw3` 包目录里执行，则改用
 `rosdep install --from-paths . --ignore-src -r -y`。
 
 如果系统还没有初始化 `rosdep`，先按 ROS 2 官方文档执行 `sudo rosdep init` 和
@@ -172,7 +172,7 @@ source install/setup.bash
 
 ### 2. 配置 MPC 参数
 
-在 `config/hw8.yaml` 的 `controller_server -> FollowPath` 下补充 MPC 参数。参数
+在 `config/nav_hw3.yaml` 的 `controller_server -> FollowPath` 下补充 MPC 参数。参数
 名称见 `MpcConfig` 和 `MpcController::configure()` 中的注释，包括 `horizon`、
 `dt`、`desired_linear_vel`、四个速度/加速度上限、六个状态权重和三个控制权重。
 
@@ -209,18 +209,18 @@ source install/setup.bash
 ## 启动
 
 ```bash
-ros2 launch hw8_mpc_controller hw8.launch.py
+ros2 launch nav_hw3_mpc_controller nav_hw3.launch.py
 # 无界面运行时：
-ros2 launch hw8_mpc_controller hw8.launch.py rviz:=false
+ros2 launch nav_hw3_mpc_controller nav_hw3.launch.py rviz:=false
 ```
 
 launch 文件会启动：
 
 1. `simulation_node`：仿真器；
 2. `controller_server`：独立的 Nav2 Controller Server，加载
-   `hw8_mpc_controller::MpcController`；
+   `nav_hw3_mpc_controller::MpcController`；
 3. `lifecycle_manager`：自动配置并激活 `controller_server`；
-4. `rviz2`：使用 `rviz/hw8.rviz`。
+4. `rviz2`：使用 `rviz/nav_hw3.rviz`。
 
 因为 Controller Server 是独立的，所以不需要 Planner Server、BT Navigator 或
 Behavior Server；路径直接由仿真器通过 `/follow_path` action 发给它。
@@ -240,7 +240,7 @@ Fixed Frame 为 `map`。视图中应该有：
 - **Controller Server 一直是 unconfigured**：确认 `lifecycle_manager` 已启动，
   `autostart: true`，且 `node_names` 里有 `controller_server`。
 - **插件加载失败**：确认已经 `colcon build` 并 `source install/setup.bash`，
-  且 `FollowPath.plugin` 写的是 `hw8_mpc_controller::MpcController`。
+  且 `FollowPath.plugin` 写的是 `nav_hw3_mpc_controller::MpcController`。
 - **找不到 OSQP 头文件或库**：确认已经执行
   `rosdep install --from-paths src --ignore-src -r -y`，其中 `osqp_vendor`
   提供 `osqp::osqp` 目标。

@@ -7,16 +7,16 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    package_share = FindPackageShare("hw7_navigation")
+    package_share = FindPackageShare("nav_hw2_navigation")
     map_file = PathJoinSubstitution([package_share, "map", "map.pgm"])
-    config_file = PathJoinSubstitution([package_share, "config", "hw7.yaml"])
+    config_file = PathJoinSubstitution([package_share, "config", "nav_hw2.yaml"])
     inner_launch = PathJoinSubstitution(
-        [package_share, "launch", "hw7_nav2.launch.py"]
+        [package_share, "launch", "nav_hw2_nav2.launch.py"]
     )
     rviz_enabled = LaunchConfiguration("rviz")
 
     simulation_node = Node(
-        package="hw7_navigation",
+        package="nav_hw2_navigation",
         executable="simulation_node",
         name="simulation_node",
         output="screen",

@@ -92,17 +92,6 @@ public:
     // 也用于 GICP 内部的最近邻搜索。
     // ============================================================================
 
-    // ============================================================================
-    // TODO(学生) 任务 2：初始化 TF 发布器和 TF 监听器。
-    //
-    // 定位节点发布 map -> odom；仿真节点直接发布带缓慢漂移的 odometry，
-    // 提供 odom -> base_link。所需 Buffer/Listener 成员已经声明。
-    // 创建 TransformBroadcaster、tf2_ros::Buffer 和 TransformListener，
-    // 初始化 map -> odom 为单位变换并发布。
-    // 修正公式：T_map_odom = T_map_base * T_odom_base^{-1}
-    // 同一个 TF 对只能由一个节点发布，并处理 TF 查询失败的情况。
-    // ============================================================================
-
     // TF 发布器（发 map -> odom）和监听器（查 odom -> base_link）已初始化好；
     // 未实现 TODO 前默认以 10 Hz 广播单位阵 map -> odom，方便先在 RViz2 中观察模拟里程计漂移。
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);

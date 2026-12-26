@@ -1,4 +1,4 @@
-# hw8 配置：全向底盘仿真器 + MPC 控制器插件。
+# nav_hw3 配置：全向底盘仿真器 + MPC 控制器插件。
 #
 # 仿真器和 controller_server 的脚手架已经完成。FollowPath 部分供 MPC
 # 控制器插件使用。
@@ -54,7 +54,7 @@ controller_server:
     # ------------------------------------------------------------------
     # TODO(学生)：配置 MPC 控制器插件。
     #
-    # 这里加载插件类。插件需要的参数是 hw8_mpc_controller::MpcConfig 中的
+    # 这里加载插件类。插件需要的参数是 nav_hw3_mpc_controller::MpcConfig 中的
     # 字段；请在 MpcController::configure() 中声明并读取这些参数，然后在
     # 下面填写对应的值。
     #
@@ -76,7 +76,7 @@ controller_server:
     #   * r_* 越大，指令越平滑，但响应也越慢。
     # ------------------------------------------------------------------
     FollowPath:
-      plugin: hw8_mpc_controller::MpcController
+      plugin: nav_hw3_mpc_controller::MpcController
       # TODO(学生)：在这里添加 MPC 参数，例如：
       # horizon: ...
       # dt: ...

@@ -7,13 +7,13 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    package_share = FindPackageShare("hw8_mpc_controller")
-    config_file = PathJoinSubstitution([package_share, "config", "hw8.yaml"])
-    rviz_config = PathJoinSubstitution([package_share, "rviz", "hw8.rviz"])
+    package_share = FindPackageShare("nav_hw3_mpc_controller")
+    config_file = PathJoinSubstitution([package_share, "config", "nav_hw3.yaml"])
+    rviz_config = PathJoinSubstitution([package_share, "rviz", "nav_hw3.rviz"])
     rviz_enabled = LaunchConfiguration("rviz")
 
     simulation_node = Node(
-        package="hw8_mpc_controller",
+        package="nav_hw3_mpc_controller",
         executable="simulation_node",
         name="simulation_node",
         output="screen",

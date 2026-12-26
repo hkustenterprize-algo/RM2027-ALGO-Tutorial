@@ -5,7 +5,7 @@
 
 #include <vector>
 
-namespace hw8_mpc_controller
+namespace nav_hw3_mpc_controller
 {
 
 // 状态：
@@ -79,6 +79,6 @@ private:
   MpcConfig config_;
 };
 
-}  // 命名空间 hw8_mpc_controller
+}  // 命名空间 nav_hw3_mpc_controller
 
 #endif  // HW8_MPC_CONTROLLER__MPC_SOLVER_HPP_

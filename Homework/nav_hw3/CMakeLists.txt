@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(hw8_mpc_controller)
+project(nav_hw3_mpc_controller)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -37,15 +37,15 @@ ament_target_dependencies(simulation_node
 )
 target_link_libraries(simulation_node Eigen3::Eigen)
 
-add_library(hw8_mpc_controller SHARED
-  src/hw8_mpc_controller.cpp
+add_library(nav_hw3_mpc_controller SHARED
+  src/nav_hw3_mpc_controller.cpp
   src/mpc_solver.cpp
 )
-target_include_directories(hw8_mpc_controller PUBLIC
+target_include_directories(nav_hw3_mpc_controller PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
 )
-ament_target_dependencies(hw8_mpc_controller
+ament_target_dependencies(nav_hw3_mpc_controller
   rclcpp
   nav2_core
   nav2_util
@@ -57,14 +57,14 @@ ament_target_dependencies(hw8_mpc_controller
   tf2_geometry_msgs
   pluginlib
 )
-target_link_libraries(hw8_mpc_controller
+target_link_libraries(nav_hw3_mpc_controller
   Eigen3::Eigen
   osqp::osqp
 )
 
-pluginlib_export_plugin_description_file(nav2_core hw8_mpc_controller.xml)
+pluginlib_export_plugin_description_file(nav2_core nav_hw3_mpc_controller.xml)
 
-install(TARGETS simulation_node hw8_mpc_controller
+install(TARGETS simulation_node nav_hw3_mpc_controller
   RUNTIME DESTINATION lib/${PROJECT_NAME}
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib
@@ -74,7 +74,7 @@ install(DIRECTORY launch config rviz
   DESTINATION share/${PROJECT_NAME}
 )
 
-install(FILES hw8_mpc_controller.xml
+install(FILES nav_hw3_mpc_controller.xml
   DESTINATION share/${PROJECT_NAME}
 )
 

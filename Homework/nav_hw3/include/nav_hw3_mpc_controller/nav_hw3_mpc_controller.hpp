@@ -11,9 +11,9 @@
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "tf2_ros/buffer.h"
 
-#include "hw8_mpc_controller/mpc_solver.hpp"
+#include "nav_hw3_mpc_controller/mpc_solver.hpp"
 
-namespace hw8_mpc_controller
+namespace nav_hw3_mpc_controller
 {
 
 // 使用线性 MPC 跟踪 setPlan() 给定路径的 Nav2 控制器插件。
@@ -52,7 +52,7 @@ private:
   std::shared_ptr<tf2_ros::Buffer> tf_;
   std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros_;
   std::string plugin_name_;
-  rclcpp::Logger logger_{rclcpp::get_logger("hw8_mpc_controller")};
+  rclcpp::Logger logger_{rclcpp::get_logger("nav_hw3_mpc_controller")};
   rclcpp::Clock::SharedPtr clock_;
 
   nav_msgs::msg::Path path_;
@@ -61,6 +61,6 @@ private:
   std::unique_ptr<MpcSolver> solver_;
 };
 
-}  // 命名空间 hw8_mpc_controller
+}  // 命名空间 nav_hw3_mpc_controller
 
 #endif  // HW8_MPC_CONTROLLER__HW8_MPC_CONTROLLER_HPP_

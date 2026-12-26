@@ -7,14 +7,14 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    package_share = FindPackageShare("hw7_navigation")
-    config_file = PathJoinSubstitution([package_share, "config", "hw7.yaml"])
-    rviz_config = PathJoinSubstitution([package_share, "rviz", "hw7.rviz"])
+    package_share = FindPackageShare("nav_hw2_navigation")
+    config_file = PathJoinSubstitution([package_share, "config", "nav_hw2.yaml"])
+    rviz_config = PathJoinSubstitution([package_share, "rviz", "nav_hw2.rviz"])
     rviz_enabled = LaunchConfiguration("rviz")
 
     # ------------------------------------------------------------------
     # Example: Nav2 Controller Server.
-    # The controller_server and local_costmap sections in config/hw7.yaml
+    # The controller_server and local_costmap sections in config/nav_hw2.yaml
     # are already filled in, so this node can be used as a template for
     # the other Nav2 servers below.
     # ------------------------------------------------------------------
@@ -31,7 +31,7 @@ def generate_launch_description():
     #
     # The node definitions below are intentionally left for you to write.
     # Use the controller_server example above and the matching sections in
-    # config/hw7.yaml as references:
+    # config/nav_hw2.yaml as references:
     #
     # 1. Nav2 Lifecycle Manager:
     #      nav2_lifecycle_manager/lifecycle_manager
@@ -42,11 +42,11 @@ def generate_launch_description():
     # 2. Nav2 Planner Server:
     #      nav2_planner/planner_server
     #    Load config_file. Fill in planner_server and global_costmap in
-    #    config/hw7.yaml (including the Theta* planner plugin).
+    #    config/nav_hw2.yaml (including the Theta* planner plugin).
     #
     # 3. Nav2 Behavior Server:
     #      nav2_behaviors/behavior_server
-    #    Load config_file. Fill in behavior_server in config/hw7.yaml
+    #    Load config_file. Fill in behavior_server in config/nav_hw2.yaml
     #    (Spin, BackUp and Wait).
     #
     # 4. Nav2 BT Navigator:

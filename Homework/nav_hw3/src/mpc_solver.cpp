@@ -1,4 +1,4 @@
-#include "hw8_mpc_controller/mpc_solver.hpp"
+#include "nav_hw3_mpc_controller/mpc_solver.hpp"
 
 #include <osqp.h>
 
@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace hw8_mpc_controller
+namespace nav_hw3_mpc_controller
 {
 
 namespace
@@ -273,4 +273,4 @@ bool MpcSolver::solve(
   return success;
 }
 
-}  // 命名空间 hw8_mpc_controller
+}  // 命名空间 nav_hw3_mpc_controller

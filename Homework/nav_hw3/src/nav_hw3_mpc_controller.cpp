@@ -1,4 +1,4 @@
-#include "hw8_mpc_controller/hw8_mpc_controller.hpp"
+#include "nav_hw3_mpc_controller/nav_hw3_mpc_controller.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include "nav2_core/controller_exceptions.hpp"
 #include "nav2_util/node_utils.hpp"
 
-namespace hw8_mpc_controller
+namespace nav_hw3_mpc_controller
 {
 
 namespace
@@ -67,7 +67,7 @@ void MpcController::configure(
   // ==========================================================================
   // TODO(学生) 任务 2：在插件中声明并读取配置参数。
   //
-  // 在 config/hw8.yaml 的 controller_server -> FollowPath 下配置本插件，
+  // 在 config/nav_hw3.yaml 的 controller_server -> FollowPath 下配置本插件，
   // 并在 configure() 里用 nav2_util::declare_parameter_if_not_declared()
   // 声明参数，再用 node->get_parameter().as_int()/as_double() 读到 config_。
   // 参数名都以 plugin_name_ + "." 开头，例如 plugin_name_ + ".horizon"。
@@ -339,7 +339,7 @@ bool MpcController::buildReference(
   return true;
 }
 
-}  // 命名空间 hw8_mpc_controller
+}  // 命名空间 nav_hw3_mpc_controller
 
 #include "pluginlib/class_list_macros.hpp"
-PLUGINLIB_EXPORT_CLASS(hw8_mpc_controller::MpcController, nav2_core::Controller)
+PLUGINLIB_EXPORT_CLASS(nav_hw3_mpc_controller::MpcController, nav2_core::Controller)

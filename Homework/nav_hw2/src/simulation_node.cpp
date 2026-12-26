@@ -166,7 +166,7 @@ class SimulationNode : public rclcpp::Node {
 public:
   SimulationNode() : Node("simulation_node") {
     const std::string default_map_file =
-        ament_index_cpp::get_package_share_directory("hw7_navigation") + "/map/map.pgm";
+        ament_index_cpp::get_package_share_directory("nav_hw2_navigation") + "/map/map.pgm";
 
     map_file_ = declare_parameter<std::string>("map_file", default_map_file);
     resolution_ = declare_parameter<double>("resolution", 0.05);

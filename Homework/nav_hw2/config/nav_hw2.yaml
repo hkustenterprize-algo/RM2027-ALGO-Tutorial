@@ -1,9 +1,9 @@
-# hw7 Nav2 configuration.
+# nav_hw2 Nav2 configuration.
 #
 # The simulation_node section and the controller_server/local_costmap
 # sections are complete examples. Fill in the TODO sections for the
 # planner, behavior and BT navigator below, then enable their nodes in
-# launch/hw7_nav2.launch.py.
+# launch/nav_hw2_nav2.launch.py.
 #
 # Required plugins:
 #   Planner:   nav2_theta_star_planner::ThetaStarPlanner
@@ -15,7 +15,7 @@
 
 simulation_node:
   ros__parameters:
-    # Map geometry and frames are supplied by hw7_navigation.launch.py.
+    # Map geometry and frames are supplied by nav_hw2_navigation.launch.py.
     update_rate: 50.0
     scan_rate: 10.0
     scan_rays: 360
@@ -169,7 +169,7 @@ behavior_server:
 # installed by nav2_bt_navigator as
 #     behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
 # and can be passed from launch as the parameter
-# default_nav_to_pose_bt_xml (see the TODO in hw7_nav2.launch.py).
+# default_nav_to_pose_bt_xml (see the TODO in nav_hw2_nav2.launch.py).
 # ---------------------------------------------------------------------------
 bt_navigator:
   ros__parameters: {}

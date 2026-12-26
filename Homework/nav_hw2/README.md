@@ -1,27 +1,27 @@
-# hw7 导航作业：从零配置 Nav2 导航栈
+# nav_hw2 导航作业：从零配置 Nav2 导航栈
 
 这个包提供了一套已经写好的二维机器人仿真器，学生需要在它的基础上从零配置
 Nav2 导航栈：填写内层 launch 文件、参数文件，并用 RViz2 给机器人发目标和设置
 初始位姿。
 
-包名是 `hw7_navigation`。地图使用与 hw6 相同的 Logo 源文件，但按 2 倍物理尺寸
+包名是 `nav_hw2_navigation`。地图使用与 nav_hw1 相同的 Logo 源文件，但按 2 倍物理尺寸
 重新生成为 600 × 600 像素（0.05 m/cell，30 m × 30 m），没有使用符号链接。
 这样 R 标志里原本过窄的开口足够让机器人通过。地图生成脚本在
-`../hw7_map_generation/`。
+`../nav_hw2_map_generation/`。
 
 仿真、RViz2 配置、外层 launch 文件和构建文件已经完成；内层 launch 文件和
-`config/hw7.yaml` 中与 Nav2 相关的部分由学生补全。
+`config/nav_hw2.yaml` 中与 Nav2 相关的部分由学生补全。
 
 ## 目录结构
 
 | 文件 | 作用 |
 | --- | --- |
 | `src/simulation_node.cpp` | 已完成。加载地图、模拟机器人运动/碰撞/二维激光雷达，发布 TF、里程计、真实位姿、先验地图和机器人 marker。 |
-| `launch/hw7_navigation.launch.py` | **外层 launch**。启动仿真节点，然后 include 内层 launch。 |
-| `launch/hw7_nav2.launch.py` | **内层 launch**。由学生填写 Nav2 节点，RViz2 已配置好，Controller Server 已作为示例写好。 |
-| `config/hw7.yaml` | **参数文件**。仿真参数和 Controller Server/local_costmap 已配置；其余 Nav2 节点由学生填写。 |
-| `rviz/hw7.rviz` | 已完成的 RViz2 配置，显示地图、全局/局部代价地图、机器人、激光和路径。 |
-| `map/` | 从 hw6 的 Logo 源文件按 2 倍物理尺寸重新生成的 600 × 600 静态地图。 |
+| `launch/nav_hw2_navigation.launch.py` | **外层 launch**。启动仿真节点，然后 include 内层 launch。 |
+| `launch/nav_hw2_nav2.launch.py` | **内层 launch**。由学生填写 Nav2 节点，RViz2 已配置好，Controller Server 已作为示例写好。 |
+| `config/nav_hw2.yaml` | **参数文件**。仿真参数和 Controller Server/local_costmap 已配置；其余 Nav2 节点由学生填写。 |
+| `rviz/nav_hw2.rviz` | 已完成的 RViz2 配置，显示地图、全局/局部代价地图、机器人、激光和路径。 |
+| `map/` | 从 nav_hw1 的 Logo 源文件按 2 倍物理尺寸重新生成的 600 × 600 静态地图。 |
 
 ## 仿真器
 
@@ -68,12 +68,12 @@ planner、RPP controller、behavior 插件、RViz2 和 Nav2 RViz 插件等依赖
 
 ```bash
 mkdir -p ~/ros2_ws/src
-ln -s /absolute/path/to/hw7 ~/ros2_ws/src/hw7_navigation
+ln -s /absolute/path/to/nav_hw2 ~/ros2_ws/src/nav_hw2_navigation
 
 cd ~/ros2_ws
 source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
-colcon build --packages-select hw7_navigation --symlink-install
+colcon build --packages-select nav_hw2_navigation --symlink-install
 source install/setup.bash
 ```
 
@@ -82,7 +82,7 @@ source install/setup.bash
 
 ## 需要完成的作业
 
-### 1. 填写 `launch/hw7_nav2.launch.py`
+### 1. 填写 `launch/nav_hw2_nav2.launch.py`
 
 内层 launch 文件已经导入好 launch 工具、配置文件和 RViz2 配置，Controller Server
 也已经写好，可以作为模板。请补全并启动以下节点，然后加入最后的
@@ -101,13 +101,13 @@ source install/setup.bash
    （也写作 `nav_to_pose_with_replanning_and_recovery.xml`）。需要自己构造这个
    文件路径并传给参数。
 5. **Nav2 Behavior Server**：`nav2_behaviors/behavior_server`。
-6. **RViz2**：已经写好，使用 `rviz/hw7.rviz`。可以在启动时用
+6. **RViz2**：已经写好，使用 `rviz/nav_hw2.rviz`。可以在启动时用
    `rviz:=false` 关闭。
 
 启动前注意：Lifecycle Manager 的 `node_names` 必须和各个 Node 的 `name` 完全一致，
 否则对应节点会一直处于 `unconfigured` 状态。
 
-### 2. 填写 `config/hw7.yaml`
+### 2. 填写 `config/nav_hw2.yaml`
 
 参数文件里 `simulation_node`、`local_costmap` 和 `controller_server` 已经配置好，
 Controller Server 可以作为其他 Nav2 节点的示例。请补全：
@@ -155,9 +155,9 @@ Controller Server 可以作为其他 Nav2 节点的示例。请补全：
 完成以上修改后，从外层 launch 启动即可带起整套导航栈：
 
 ```bash
-ros2 launch hw7_navigation hw7_navigation.launch.py
+ros2 launch nav_hw2_navigation nav_hw2_navigation.launch.py
 # 无界面运行时：
-ros2 launch hw7_navigation hw7_navigation.launch.py rviz:=false
+ros2 launch nav_hw2_navigation nav_hw2_navigation.launch.py rviz:=false
 ```
 
 ## RViz2 基本操作
@@ -196,7 +196,7 @@ RViz2 自带的普通 **2D Goal Pose** 工具只发布 `/goal_pose` 话题，Nav
 可以先不开 Nav2，只检查仿真器：
 
 ```bash
-ros2 launch hw7_navigation hw7_navigation.launch.py rviz:=false
+ros2 launch nav_hw2_navigation nav_hw2_navigation.launch.py rviz:=false
 
 ros2 topic hz /scan
 ros2 topic echo --once /ground_truth/pose

@@ -166,7 +166,7 @@ small_gicp::estimate_covariances(*target_cloud_, *target_tree_, num_neighbors_);
 
 地图点云是 GICP 的 target。K-d 树和每个点的协方差会用于最近邻搜索和分布到分布的匹配。
 
-### 2. 构造函数：初始化 TF 发布器和监听器
+### 2. 构造函数：TF 发布器和监听器（框架已预初始化）
 
 定位节点固定发布 `map -> odom`，仿真固定发布 `odom -> base_link`；不需要切换模式。
 
