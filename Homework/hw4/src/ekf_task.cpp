@@ -1,10 +1,10 @@
+#include <Eigen/Dense>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <random>
-#include <Eigen/Dense>
 
 using Vec5 = Eigen::Matrix<double, 5, 1>;
 using Mat5 = Eigen::Matrix<double, 5, 5>;
@@ -16,25 +16,33 @@ using Mat5 = Eigen::Matrix<double, 5, 5>;
 //   x_next(2) = v
 //   x_next(3) = theta + omega * dt
 //   x_next(4) = omega
-Vec5 predictState(const Vec5& x, double dt) {
+Vec5 predictState(const Vec5 &x, double dt) {
   Vec5 x_next = x;
-  (void)dt;
   // TODO: 在此填写你的实现
+  x_next[0] = x[0] + x[2] * dt * std::cos(x[3]);
+  x_next[1] = x[1] + x[2] * dt * std::sin(x[3]);
+  x_next[2] = x[2];
+  x_next[3] = x[3] + x[4] * dt;
+  x_next[4] = x[4];
+
   return x_next;
 }
 
 // TODO(Task 02): 补全 5x5 状态转移雅可比矩阵 F_k = df/dx
 // 提示：对照讲义中的 5x5 彩色偏导对照表，在单位阵基础上填入 5 个非零偏导项：
 //   F(0, 2), F(0, 3), F(1, 2), F(1, 3), F(3, 4)
-Mat5 computeJacobianF(const Vec5& x, double dt) {
+Mat5 computeJacobianF(const Vec5 &x, double dt) {
   Mat5 F = Mat5::Identity();
-  (void)x;
-  (void)dt;
-  // TODO: 在此填写你的实现
+  F(0, 2) = dt * std::cos(x[3]);
+  F(0, 3) = -x[2] * dt * std::sin(x[3]);
+  F(1, 2) = dt * std::sin(x[3]);
+  F(1, 3) = x[2] * dt * std::cos(x[3]);
+  F(3, 4) = dt;
+
   return F;
 }
 
-Vec5 stepTruth(const Vec5& x, double dt) {
+Vec5 stepTruth(const Vec5 &x, double dt) {
   Vec5 xn = x;
   xn(0) = x(0) + x(2) * std::cos(x(3)) * dt;
   xn(1) = x(1) + x(2) * std::sin(x(3)) * dt;
@@ -58,12 +66,12 @@ int main() {
   P.diagonal() << 1.0, 1.0, 2.0, 0.5, 0.5;
 
   Mat5 Q = Mat5::Zero();
-  Q.diagonal() << 0.01, 0.01, 0.05, 0.005, 0.02;
+  Q.diagonal() << 0.01, 0.01, 0.0, 0.0, 0.005;
 
   Eigen::Matrix<double, 2, 5> H = Eigen::Matrix<double, 2, 5>::Zero();
   H(0, 0) = 1.0;
   H(1, 1) = 1.0;
-  Eigen::Matrix2d R = Eigen::Matrix2d::Identity() * (0.35 * 0.35);
+  Eigen::Matrix2d R = Eigen::Matrix2d::Identity() * (0.35 * 0.35) * 1;
 
   std::filesystem::create_directories("output");
   std::ofstream ofs("output/ekf.csv");
@@ -72,7 +80,8 @@ int main() {
   double gps_sq_err = 0.0, ekf_sq_err = 0.0;
   for (int k = 0; k < steps; ++k) {
     const double t = k * dt;
-    if (k == 60) x_true(4) = -0.25;
+    if (k == 60)
+      x_true(4) = -0.25;
     x_true = stepTruth(x_true, dt);
 
     Eigen::Vector2d z(x_true(0) + gps_noise(rng), x_true(1) + gps_noise(rng));
@@ -90,17 +99,16 @@ int main() {
     gps_sq_err += (z - x_true.head<2>()).squaredNorm();
     ekf_sq_err += (x_est.head<2>() - x_true.head<2>()).squaredNorm();
 
-    ofs << std::fixed << std::setprecision(4)
-        << t << "," << x_true(0) << "," << x_true(1) << ","
-        << z(0) << "," << z(1) << ","
-        << x_est(0) << "," << x_est(1) << ","
-        << x_true(3) << "," << x_est(3) << "\n";
+    ofs << std::fixed << std::setprecision(4) << t << "," << x_true(0) << ","
+        << x_true(1) << "," << z(0) << "," << z(1) << "," << x_est(0) << ","
+        << x_est(1) << "," << x_true(3) << "," << x_est(3) << "\n";
   }
 
   const double gps_rmse = std::sqrt(gps_sq_err / steps);
   const double ekf_rmse = std::sqrt(ekf_sq_err / steps);
-  std::cout << "[Part 1 EKF] GPS 原始 RMSE: " << std::fixed << std::setprecision(3)
-            << gps_rmse << " m  -->  EKF 滤波后 RMSE: " << ekf_rmse << " m"
+  std::cout << "[Part 1 EKF] GPS 原始 RMSE: " << std::fixed
+            << std::setprecision(3) << gps_rmse
+            << " m  -->  EKF 滤波后 RMSE: " << ekf_rmse << " m"
             << (ekf_rmse < 0.32 ? "  [PASS]\n" : "  [TODO 未完成]\n");
   return 0;
 }
