@@ -1,0 +1,104 @@
+# hw8 配置：全向底盘仿真器 + MPC 控制器插件。
+#
+# 仿真器和 controller_server 的脚手架已经完成。FollowPath 部分供 MPC
+# 控制器插件使用。
+
+simulation_node:
+  ros__parameters:
+    update_rate: 100.0
+    max_linear_speed: 1.5
+    max_angular_speed: 2.0
+    control_delay: 0.1
+    cmd_vel_timeout: 0.5
+    robot_radius: 0.20
+
+    map_frame: map
+    odom_frame: odom
+    base_frame: base_link
+    initial_pose: [0.0, 0.0, 0.0]
+
+    # 随机路径生成。生成时会检查路径是否自交。
+    seed: 7
+    path_waypoints: 8
+    path_step_min: 1.0
+    path_step_max: 2.0
+    path_turn_max: 1.0
+    path_bounds: 12.0
+    path_resolution: 0.1
+    goal_retry_delay: 0.5
+
+controller_server:
+  ros__parameters:
+    controller_frequency: 20.0
+    controller_plugins: [FollowPath]
+    progress_checker_plugins: [progress_checker]
+    goal_checker_plugins: [general_goal_checker]
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.001
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.5
+    odom_topic: /odom
+    enable_stamped_cmd_vel: false
+
+    progress_checker:
+      plugin: nav2_controller::SimpleProgressChecker
+      required_movement_radius: 0.1
+      movement_time_allowance: 10.0
+
+    general_goal_checker:
+      stateful: true
+      plugin: nav2_controller::SimpleGoalChecker
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.35
+
+    # ------------------------------------------------------------------
+    # TODO(学生)：配置 MPC 控制器插件。
+    #
+    # 这里加载插件类。插件需要的参数是 hw8_mpc_controller::MpcConfig 中的
+    # 字段；请在 MpcController::configure() 中声明并读取这些参数，然后在
+    # 下面填写对应的值。
+    #
+    #   horizon (int)                      预测步数 N
+    #   dt (double)                        模型采样周期 [s]
+    #   desired_linear_vel (double)        沿路径的参考速度 [m/s]
+    #   max_linear_velocity (double)       线速度上限 [m/s]
+    #   max_angular_velocity (double)      角速度上限 [rad/s]
+    #   max_linear_acceleration (double)   线加速度上限 [m/s^2]
+    #   max_angular_acceleration (double)  角加速度上限 [rad/s^2]
+    #   q_x, q_y, q_theta, q_vx, q_vy, q_omega   状态跟踪权重
+    #   r_ax, r_ay, r_alpha                       控制（加速度）权重
+    #
+    # 提示：
+    #   * max_linear_velocity 应小于 simulation_node.max_linear_speed。
+    #   * 预测时域越长，拐角跟踪越好，但求解开销也越大。
+    #   * 位置权重决定路径跟踪效果；q_theta 越大，机器人越积极地转向
+    #     路径切线方向。
+    #   * r_* 越大，指令越平滑，但响应也越慢。
+    # ------------------------------------------------------------------
+    FollowPath:
+      plugin: hw8_mpc_controller::MpcController
+      # TODO(学生)：在这里添加 MPC 参数，例如：
+      # horizon: ...
+      # dt: ...
+      # desired_linear_vel: ...
+      # max_linear_velocity: ...
+
+# MPC 控制器不使用代价地图，但 controller_server 仍会创建局部代价地图。
+# 使用一个小的、只有膨胀层的代价地图即可。
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: map
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 5
+      height: 5
+      resolution: 0.05
+      plugins: [inflation_layer]
+      inflation_layer:
+        plugin: nav2_costmap_2d::InflationLayer
+        inflation_radius: 0.4
+        cost_scaling_factor: 3.0
+      always_send_full_costmap: true
