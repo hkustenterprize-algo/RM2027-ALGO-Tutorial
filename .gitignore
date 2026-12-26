@@ -1,6 +1,7 @@
 **/build/
 **/install/
 **/log/
+**/__pycache__/
 /Homework/hw1/solution/
 /Homework/hw2/solution/
 /Homework/hw3/solution/
