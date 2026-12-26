@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
     double u0 = 0.0;
     std::vector<Eigen::Vector2d> x_ref(cfg.N);
     // TODO: 在此填写你的实现
-    for (int j = 0; j < cfg.N - 1; j++) {
+    for (int j = 0; j < cfg.N; j++) {
       double t_future = (k + j + 1) * cfg.dt;
       double p_ref_j = std::min(p_target, v_cruise * t_future);
       double v_ref_j = (t_future < 1.75) ? v_cruise : 0.0;
