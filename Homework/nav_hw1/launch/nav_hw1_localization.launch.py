@@ -8,11 +8,11 @@ from launch_ros.substitutions import FindPackageShare
 
 def generate_launch_description():
     rviz_enabled = LaunchConfiguration("rviz")
-    package_share = FindPackageShare("hw6_localization")
+    package_share = FindPackageShare("nav_hw1_localization")
     map_file = PathJoinSubstitution([package_share, "map", "map.pgm"])
-    config_file = PathJoinSubstitution([package_share, "config", "hw6.yaml"])
+    config_file = PathJoinSubstitution([package_share, "config", "nav_hw1.yaml"])
     rviz_config = PathJoinSubstitution(
-        [package_share, "rviz", "hw6_localization.rviz"]
+        [package_share, "rviz", "nav_hw1_localization.rviz"]
     )
 
     common_parameters = {
@@ -32,7 +32,7 @@ def generate_launch_description():
     }
 
     simulation_node = Node(
-        package="hw6_localization",
+        package="nav_hw1_localization",
         executable="simulation_node",
         name="simulation_node",
         output="screen",
@@ -40,7 +40,7 @@ def generate_launch_description():
     )
 
     localization_node = Node(
-        package="hw6_localization",
+        package="nav_hw1_localization",
         executable="localization_node",
         name="localization_node",
         output="screen",

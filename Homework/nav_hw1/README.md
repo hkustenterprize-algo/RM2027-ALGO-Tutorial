@@ -1,11 +1,13 @@
-# hw6 导航作业：仿真、GICP 定位与 map -> odom 修正
+# nav_hw1 导航作业：仿真、GICP 定位与 map -> odom 修正
 
 这个包包含一个仿真节点和一个定位作业节点：
 
 - 仿真节点发布静态地图、1 Hz 累积点云、真实位姿，以及一个会缓慢漂移的模拟里程计。
 - 定位节点用 GICP 把累积点云定位到静态地图，得到 `map -> base_link`；再结合仿真给出的 `odom -> base_link` 计算并发布 `map -> odom`。
 
-包名是 `hw6_localization`。作业需要你在 `src/localization_node.cpp` 中完成地图加载、GICP、TF 查询和 `map -> odom` 修正。
+包名是 `nav_hw1_localization`。作业需要你在 `src/localization_node.cpp` 中完成地图加载、GICP、TF 查询和 `map -> odom` 修正。
+
+> **作业速查**：需要查阅 `PointCloud2`、`tf2` 广播/查询、`nav_msgs/msg/Odometry`、`sensor_msgs/msg/Imu` 与 `Livox CustomMsg` 的完整字段与 C++ 收发模板，请直接看 [L6 速查手册：导航 ROS 2 常用消息与接口](https://ojpdd9jtok6u.jp.larksuite.com/wiki/X6PWwZAtBiQQkpkaAfbjVwygphd)。
 
 ## 目录结构
 
@@ -13,10 +15,10 @@
 | --- | --- |
 | `src/simulation_node.cpp` | 已完成。生成地图点云、运动轨迹、1 Hz 累积点云、真实位姿和模拟里程计。 |
 | `src/localization_node.cpp` | 作业骨架。需要实现地图加载、预处理、GICP、TF 和 `map -> odom` 计算。 |
-| `include/hw6_localization/map_utils.hpp`、`src/map_utils.cpp` | 地图加载和 3D 地图点云构建。 |
-| `launch/hw6_localization.launch.py` | 启动仿真、定位节点和 RViz。 |
-| `config/hw6.yaml` | 仿真和定位参数。 |
-| `rviz/hw6_localization.rviz` | 默认 RViz 配置。 |
+| `include/nav_hw1_localization/map_utils.hpp`、`src/map_utils.cpp` | 地图加载和 3D 地图点云构建。 |
+| `launch/nav_hw1_localization.launch.py` | 启动仿真、定位节点和 RViz。 |
+| `config/nav_hw1.yaml` | 仿真和定位参数。 |
+| `rviz/nav_hw1_localization.rviz` | 默认 RViz 配置。 |
 | `map/` | 300 × 300 的静态障碍地图及其元数据。 |
 
 ## 仿真工作原理
@@ -97,24 +99,24 @@ sudo ldconfig
 
 ## 构建与运行
 
-把整个 `hw6` 目录放进 colcon 工作空间：
+把整个 `nav_hw1` 目录放进 colcon 工作空间：
 
 ```bash
 mkdir -p ~/ros2_ws/src
-ln -s /absolute/path/to/nav_1st_tutorial/hw6 ~/ros2_ws/src/hw6_localization
+ln -s /absolute/path/to/Homework/nav_hw1 ~/ros2_ws/src/nav_hw1_localization
 
 cd ~/ros2_ws
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-select hw6_localization --symlink-install
+colcon build --packages-select nav_hw1_localization --symlink-install
 source install/setup.bash
 ```
 
 运行：
 
 ```bash
-ros2 launch hw6_localization hw6_localization.launch.py
+ros2 launch nav_hw1_localization nav_hw1_localization.launch.py
 # 无界面运行时可以关闭 RViz：
-ros2 launch hw6_localization hw6_localization.launch.py rviz:=false
+ros2 launch nav_hw1_localization nav_hw1_localization.launch.py rviz:=false
 ```
 
 启动后 TF 树是：

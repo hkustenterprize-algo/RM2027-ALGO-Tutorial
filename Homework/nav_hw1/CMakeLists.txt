@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(hw6_localization)
+project(nav_hw1_localization)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)

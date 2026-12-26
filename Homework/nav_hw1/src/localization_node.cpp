@@ -26,13 +26,13 @@
 #include <small_gicp/util/downsampling.hpp>
 #include <small_gicp/util/normal_estimation.hpp>
 
-#include "hw6_localization/map_utils.hpp"
+#include "nav_hw1_localization/map_utils.hpp"
 
 class LocalizationNode : public rclcpp::Node {
 public:
   LocalizationNode() : Node("localization_node") {
     const std::string default_map_file =
-        ament_index_cpp::get_package_share_directory("hw6_localization") + "/map/map.pgm";
+        ament_index_cpp::get_package_share_directory("nav_hw1_localization") + "/map/map.pgm";
 
     map_file_ = this->declare_parameter<std::string>("map_file", default_map_file);
     resolution_ = this->declare_parameter<double>("resolution", 0.05);
@@ -66,7 +66,7 @@ public:
     // TODO(学生) 任务 1：加载并预处理静态地图点云。
     //
     // 地图图像与 simulation_node 使用的是同一个 map.pgm。
-    // hw6_localization/map_utils.hpp 中的辅助函数会构建完全相同的三维地图：
+    // nav_hw1_localization/map_utils.hpp 中的辅助函数会构建完全相同的三维地图：
     //
     //   hw6::MapData map = hw6::loadMapPGM(map_file_, resolution_, origin_x_, origin_y_);
     //   auto map_pcl = hw6::buildMapPointCloud(map, wall_height_, wall_sample_step_);

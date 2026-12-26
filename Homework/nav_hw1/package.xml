@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>hw6_localization</name>
+  <name>nav_hw1_localization</name>
   <version>0.0.0</version>
   <description>Navigation homework: simulate a 3D lidar and odometry, localize with GICP, and compute map to odom corrections.</description>
   <maintainer email="clwongbk@connect.ust.hk">Nicholas Wong</maintainer>

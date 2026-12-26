@@ -26,7 +26,7 @@
 #include <tf2_ros/transform_broadcaster.h>
 #include <visualization_msgs/msg/marker.hpp>
 
-#include "hw6_localization/map_utils.hpp"
+#include "nav_hw1_localization/map_utils.hpp"
 
 namespace {
 
@@ -44,7 +44,7 @@ class SimulationNode : public rclcpp::Node {
 public:
   SimulationNode() : Node("simulation_node") {
     const std::string default_map_file =
-        ament_index_cpp::get_package_share_directory("hw6_localization") + "/map/map.pgm";
+        ament_index_cpp::get_package_share_directory("nav_hw1_localization") + "/map/map.pgm";
 
     map_file_ = this->declare_parameter<std::string>("map_file", default_map_file);
     resolution_ = this->declare_parameter<double>("resolution", 0.05);
