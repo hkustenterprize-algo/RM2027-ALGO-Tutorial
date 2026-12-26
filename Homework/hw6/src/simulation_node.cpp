@@ -13,13 +13,15 @@
 
 #include <Eigen/Geometry>
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include <geometry_msgs/msg/transform_stamped.hpp>
 #include <nav_msgs/msg/occupancy_grid.hpp>
+#include <nav_msgs/msg/odometry.hpp>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <pcl_conversions/pcl_conversions.h>
 #include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/imu.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+#include <tf2_ros/transform_broadcaster.h>
 #include <visualization_msgs/msg/marker.hpp>
 
 #include "hw6_localization/map_utils.hpp"
@@ -51,16 +53,17 @@ public:
     sensor_height_ = this->declare_parameter<double>("sensor_height", 0.3);
     timer_period_ = this->declare_parameter<double>("timer_period", 1.0);
     scan_period_ = this->declare_parameter<double>("scan_period", 0.2);
-    imu_period_ = this->declare_parameter<double>("imu_period", 0.05);
     lidar_points_ = this->declare_parameter<int>("lidar_points", 400);
     warmup_period_ = this->declare_parameter<double>("warmup_period", 1.0);
     pose_std_xy_ = this->declare_parameter<double>("pose_std_xy", 0.25);
     pose_std_yaw_ = this->declare_parameter<double>("pose_std_yaw", 0.15);
     vertical_half_angle_deg_ = this->declare_parameter<double>("vertical_half_angle_deg", 30.0);
     max_range_ = this->declare_parameter<double>("max_range", 30.0);
-    imu_acc_noise_ = this->declare_parameter<double>("imu_acc_noise", 0.05);
-    imu_gyro_noise_ = this->declare_parameter<double>("imu_gyro_noise", 0.005);
+    odom_period_ = this->declare_parameter<double>("odom_period", 0.01);
+    odom_linear_noise_cov_ = this->declare_parameter<double>("odom_linear_noise_cov", 0.01);
+    odom_angular_noise_cov_ = this->declare_parameter<double>("odom_angular_noise_cov", 0.0003);
     map_frame_ = this->declare_parameter<std::string>("map_frame", "map");
+    odom_frame_ = this->declare_parameter<std::string>("odom_frame", "odom");
     base_frame_ = this->declare_parameter<std::string>("base_frame", "base_link");
     initial_pose_ = this->declare_parameter<std::vector<double>>("initial_pose", {0.0, 0.0, 0.0});
     const int seed = this->declare_parameter<int>("seed", 42);
@@ -68,11 +71,14 @@ public:
     if (initial_pose_.size() < 3) {
       throw std::runtime_error("initial_pose must be [x, y, yaw]");
     }
-    if (timer_period_ <= 0.0 || scan_period_ <= 0.0 || imu_period_ <= 0.0) {
-      throw std::runtime_error("timer_period, scan_period and imu_period must be positive");
+    if (timer_period_ <= 0.0 || scan_period_ <= 0.0 || odom_period_ <= 0.0) {
+      throw std::runtime_error("timer_period, scan_period and odom_period must be positive");
     }
     if (warmup_period_ < 0.0) {
       throw std::runtime_error("warmup_period must not be negative");
+    }
+    if (odom_linear_noise_cov_ < 0.0 || odom_angular_noise_cov_ < 0.0) {
+      throw std::runtime_error("odometry noise covariance must be non-negative");
     }
 
     rng_.seed(static_cast<std::mt19937::result_type>(seed));
@@ -101,22 +107,25 @@ public:
                 map_.origin_y);
     RCLCPP_INFO(get_logger(), "Map point cloud has %zu points", map_cloud_->points.size());
     RCLCPP_INFO(get_logger(),
-                "Simulation rates: waypoint %.1f Hz, raw lidar %.1f Hz (%d points), "
-                "accumulated lidar %.1f Hz (%d points), IMU %.1f Hz, stationary warm-up %.1f s",
+                "Simulation rates: waypoint %.1f Hz, raw lidar generation %.1f Hz (%d points), "
+                "published accumulated lidar %.1f Hz (%d points), simulated odometry %.1f Hz, "
+                "stationary warm-up %.1f s",
                 1.0 / timer_period_, 1.0 / scan_period_, lidar_points_, 1.0 / timer_period_,
-                accumulation_scans_ * lidar_points_, 1.0 / imu_period_, warmup_period_);
+                accumulation_scans_ * lidar_points_, 1.0 / odom_period_, warmup_period_);
 
     auto static_qos = rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable();
     map_pub_ = create_publisher<nav_msgs::msg::OccupancyGrid>("map", static_qos);
     map_cloud_pub_ = create_publisher<sensor_msgs::msg::PointCloud2>("map_cloud", static_qos);
-    scan_pub_ = create_publisher<sensor_msgs::msg::PointCloud2>("simulation/scan", 10);
     accumulated_scan_pub_ =
         create_publisher<sensor_msgs::msg::PointCloud2>("simulation/scan_accumulated", 10);
-    imu_pub_ = create_publisher<sensor_msgs::msg::Imu>("simulation/imu", 1000);
+    odometry_pub_ = create_publisher<nav_msgs::msg::Odometry>("odometry", 10);
     marker_pub_ =
         create_publisher<visualization_msgs::msg::Marker>("simulation/true_pose", static_qos);
+    tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
 
     setInitialPose();
+    odometry_pose_ = pose_;
+    last_odometry_time_ = now().seconds();
     if (warmup_period_ > 0.0) {
       startWarmup();
     } else {
@@ -132,8 +141,8 @@ public:
     }
     scan_timer_ = create_wall_timer(
         std::chrono::duration<double>(scan_period_), [this]() { onScanTimer(); });
-    imu_timer_ = create_wall_timer(
-        std::chrono::duration<double>(imu_period_), [this]() { onImuTimer(); });
+    odometry_timer_ = create_wall_timer(
+        std::chrono::duration<double>(odom_period_), [this]() { onOdometryTimer(); });
   }
 
 private:
@@ -401,12 +410,6 @@ private:
     const Motion motion = evaluateSegment(current_segment_, stamp.seconds());
     const auto scan = simulateScan(motion.pose, lidar_points_);
 
-    sensor_msgs::msg::PointCloud2 raw_msg;
-    pcl::toROSMsg(*scan, raw_msg);
-    raw_msg.header.stamp = stamp;
-    raw_msg.header.frame_id = base_frame_;
-    scan_pub_->publish(raw_msg);
-
     const Eigen::Matrix3d rotation =
         Eigen::AngleAxisd(motion.pose.yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
     const Eigen::Vector3d sensor_position(motion.pose.x, motion.pose.y, sensor_height_);
@@ -427,46 +430,74 @@ private:
                          motion.pose.x, motion.pose.y, normalizeAngle(motion.pose.yaw));
   }
 
-  void onImuTimer() {
+  void onOdometryTimer() {
     const rclcpp::Time stamp = now();
-    const Motion motion = evaluateSegment(current_segment_, stamp.seconds());
+    const double time = stamp.seconds();
+    const double dt = time - last_odometry_time_;
+    last_odometry_time_ = time;
+    if (dt <= 0.0 || dt > 0.5) return;
 
-    const Eigen::Matrix3d rotation =
-        Eigen::AngleAxisd(motion.pose.yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
-    const Eigen::Vector3d acceleration_world(motion.acceleration_world.x(),
-                                             motion.acceleration_world.y(), 0.0);
-    const Eigen::Vector3d gravity_world(0.0, 0.0, -9.81);
-    const Eigen::Vector3d true_acceleration =
-        rotation.transpose() * (acceleration_world - gravity_world);
-    const Eigen::Vector3d true_gyro(0.0, 0.0, motion.yaw_rate);
+    const Motion motion = evaluateSegment(current_segment_, time);
+    const double cos_true_yaw = std::cos(motion.pose.yaw);
+    const double sin_true_yaw = std::sin(motion.pose.yaw);
+    const Eigen::Vector2d true_body_velocity(
+        cos_true_yaw * motion.velocity_world.x() + sin_true_yaw * motion.velocity_world.y(),
+        -sin_true_yaw * motion.velocity_world.x() + cos_true_yaw * motion.velocity_world.y());
 
-    std::normal_distribution<double> acc_noise(0.0, imu_acc_noise_);
-    std::normal_distribution<double> gyro_noise(0.0, imu_gyro_noise_);
-    Eigen::Vector3d measured_acceleration = true_acceleration;
-    Eigen::Vector3d measured_gyro = true_gyro;
-    for (int i = 0; i < 3; ++i) {
-      measured_acceleration[i] += acc_noise(rng_);
-      measured_gyro[i] += gyro_noise(rng_);
-    }
+    std::normal_distribution<double> normal(0.0, 1.0);
+    const double linear_noise_std = std::sqrt(odom_linear_noise_cov_);
+    const double angular_noise_std = std::sqrt(odom_angular_noise_cov_);
+    Eigen::Vector2d measured_body_velocity = true_body_velocity;
+    measured_body_velocity.x() += normal(rng_) * linear_noise_std;
+    measured_body_velocity.y() += normal(rng_) * linear_noise_std;
+    const double measured_yaw_rate = motion.yaw_rate + normal(rng_) * angular_noise_std;
 
-    sensor_msgs::msg::Imu imu;
-    imu.header.stamp = stamp;
-    imu.header.frame_id = base_frame_;
-    imu.orientation.w = 1.0;
-    imu.orientation_covariance[0] = -1.0;
-    imu.angular_velocity.x = measured_gyro.x();
-    imu.angular_velocity.y = measured_gyro.y();
-    imu.angular_velocity.z = measured_gyro.z();
-    imu.linear_acceleration.x = measured_acceleration.x();
-    imu.linear_acceleration.y = measured_acceleration.y();
-    imu.linear_acceleration.z = measured_acceleration.z();
-    imu.angular_velocity_covariance[0] = imu_gyro_noise_ * imu_gyro_noise_;
-    imu.angular_velocity_covariance[4] = imu_gyro_noise_ * imu_gyro_noise_;
-    imu.angular_velocity_covariance[8] = imu_gyro_noise_ * imu_gyro_noise_;
-    imu.linear_acceleration_covariance[0] = imu_acc_noise_ * imu_acc_noise_;
-    imu.linear_acceleration_covariance[4] = imu_acc_noise_ * imu_acc_noise_;
-    imu.linear_acceleration_covariance[8] = imu_acc_noise_ * imu_acc_noise_;
-    imu_pub_->publish(imu);
+    const double cos_odom_yaw = std::cos(odometry_pose_.yaw);
+    const double sin_odom_yaw = std::sin(odometry_pose_.yaw);
+    odometry_pose_.x += (cos_odom_yaw * measured_body_velocity.x() -
+                         sin_odom_yaw * measured_body_velocity.y()) * dt;
+    odometry_pose_.y += (sin_odom_yaw * measured_body_velocity.x() +
+                         cos_odom_yaw * measured_body_velocity.y()) * dt;
+    odometry_pose_.yaw = normalizeAngle(odometry_pose_.yaw + measured_yaw_rate * dt);
+
+    publishOdometry(stamp, measured_body_velocity, measured_yaw_rate);
+  }
+
+  void publishOdometry(const rclcpp::Time& stamp,
+                       const Eigen::Vector2d& body_velocity, double yaw_rate) {
+    nav_msgs::msg::Odometry odometry;
+    odometry.header.stamp = stamp;
+    odometry.header.frame_id = odom_frame_;
+    odometry.child_frame_id = base_frame_;
+    odometry.pose.pose.position.x = odometry_pose_.x;
+    odometry.pose.pose.position.y = odometry_pose_.y;
+    odometry.pose.pose.position.z = sensor_height_;
+    const Eigen::Quaterniond orientation(
+        Eigen::AngleAxisd(odometry_pose_.yaw, Eigen::Vector3d::UnitZ()));
+    odometry.pose.pose.orientation.x = orientation.x();
+    odometry.pose.pose.orientation.y = orientation.y();
+    odometry.pose.pose.orientation.z = orientation.z();
+    odometry.pose.pose.orientation.w = orientation.w();
+    odometry.twist.twist.linear.x = body_velocity.x();
+    odometry.twist.twist.linear.y = body_velocity.y();
+    odometry.twist.twist.angular.z = yaw_rate;
+    odometry.twist.covariance[0] = odom_linear_noise_cov_;
+    odometry.twist.covariance[7] = odom_linear_noise_cov_;
+    odometry.twist.covariance[35] = odom_angular_noise_cov_;
+    odometry_pub_->publish(odometry);
+
+    geometry_msgs::msg::TransformStamped transform;
+    transform.header.stamp = stamp;
+    transform.header.frame_id = odom_frame_;
+    transform.child_frame_id = base_frame_;
+    transform.transform.translation.x = odometry_pose_.x;
+    transform.transform.translation.y = odometry_pose_.y;
+    transform.transform.translation.z = sensor_height_;
+    transform.transform.rotation.x = orientation.x();
+    transform.transform.rotation.y = orientation.y();
+    transform.transform.rotation.z = orientation.z();
+    transform.transform.rotation.w = orientation.w();
+    tf_broadcaster_->sendTransform(transform);
   }
 
   void publishAccumulatedScan(const rclcpp::Time& stamp, const Pose2D& pose) {
@@ -684,15 +715,16 @@ private:
   double timer_period_ = 1.0;
   double warmup_period_ = 1.0;
   double scan_period_ = 0.2;
-  double imu_period_ = 0.05;
+  double odom_period_ = 0.01;
   int lidar_points_ = 400;
   double pose_std_xy_ = 0.25;
   double pose_std_yaw_ = 0.15;
   double vertical_half_angle_deg_ = 30.0;
   double max_range_ = 30.0;
-  double imu_acc_noise_ = 0.05;
-  double imu_gyro_noise_ = 0.005;
+  double odom_linear_noise_cov_ = 0.01;
+  double odom_angular_noise_cov_ = 0.0003;
   std::string map_frame_ = "map";
+  std::string odom_frame_ = "odom";
   std::string base_frame_ = "base_link";
   std::vector<double> initial_pose_{0.0, 0.0, 0.0};
   int accumulation_scans_ = 10;
@@ -700,6 +732,8 @@ private:
   hw6::MapData map_;
   pcl::PointCloud<pcl::PointXYZ>::Ptr map_cloud_;
   Pose2D pose_;
+  Pose2D odometry_pose_;
+  double last_odometry_time_ = 0.0;
   std::mt19937 rng_;
 
   std::deque<Eigen::Vector2d> position_history_;
@@ -713,14 +747,14 @@ private:
 
   rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr map_pub_;
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_cloud_pub_;
-  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr scan_pub_;
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr accumulated_scan_pub_;
-  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odometry_pub_;
   rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr marker_pub_;
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   rclcpp::TimerBase::SharedPtr warmup_timer_;
   rclcpp::TimerBase::SharedPtr waypoint_timer_;
   rclcpp::TimerBase::SharedPtr scan_timer_;
-  rclcpp::TimerBase::SharedPtr imu_timer_;
+  rclcpp::TimerBase::SharedPtr odometry_timer_;
 };
 
 int main(int argc, char** argv) {

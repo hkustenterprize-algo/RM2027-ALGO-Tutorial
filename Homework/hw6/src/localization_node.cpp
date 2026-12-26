@@ -45,7 +45,6 @@ public:
     map_frame_ = this->declare_parameter<std::string>("map_frame", "map");
     odom_frame_ = this->declare_parameter<std::string>("odom_frame", "odom");
     base_frame_ = this->declare_parameter<std::string>("base_frame", "base_link");
-    publish_map_to_odom_ = this->declare_parameter<bool>("publish_map_to_odom", false);
     odom_tf_timeout_ = this->declare_parameter<double>("odom_tf_timeout", 0.1);
     initial_pose_ = this->declare_parameter<std::vector<double>>("initial_pose", {0.0, 0.0, 0.0});
     target_voxel_size_ = this->declare_parameter<double>("target_voxel_size", 0.1);
@@ -94,11 +93,12 @@ public:
     // ============================================================================
 
     // ============================================================================
-    // TODO(学生) 任务 2：初始化 TF 发布器和（组合模式下的）TF 监听器。
+    // TODO(学生) 任务 2：初始化 TF 发布器和 TF 监听器。
     //
-    // 默认模式发布 map -> base_link。
-    // 组合模式（publish_map_to_odom_ == true）发布 map -> odom，需要从 TF
-    // 查询里程计的 odom -> base_link；所需 Buffer/Listener 成员已经声明。
+    // 定位节点发布 map -> odom；仿真节点直接发布带缓慢漂移的 odometry，
+    // 提供 odom -> base_link。所需 Buffer/Listener 成员已经声明。
+    // 创建 TransformBroadcaster、tf2_ros::Buffer 和 TransformListener，
+    // 初始化 map -> odom 为单位变换并发布。
     // 修正公式：T_map_odom = T_map_base * T_odom_base^{-1}
     // 同一个 TF 对只能由一个节点发布，并处理 TF 查询失败的情况。
     // ============================================================================
@@ -127,23 +127,48 @@ private:
     //      for (const auto& p : scan_pcl.points) scan_points.emplace_back(p.x, p.y, p.z);
     //      auto source_cloud = std::make_shared<small_gicp::PointCloud>(scan_points);
     //
-    // 3. 预处理扫描，然后运行 GICP：
+    // 3. 预处理扫描，选择 GICP 的初始猜测，然后运行 GICP：
     //      source_cloud = small_gicp::voxelgrid_sampling(*source_cloud, source_voxel_size_);
     //      small_gicp::estimate_covariances(*source_cloud, num_neighbors_);
-    //      Eigen::Isometry3d initial_guess = current_pose_;
-    //      auto result = registration_.align(
-    //          *target_cloud_, *source_cloud, *target_tree_, initial_guess);
     //
-    //    初始猜测默认用上一帧 current_pose_；组合模式下建议用
-    //    last_map_to_odom_ 和当前 odom -> base_link 预测。
-    //    结果字段 T_target_source 就是 map -> base_link 变换。
+    //    GICP 是局部配准，初始猜测需要足够接近真实位姿。这里有两种选择：
+    //
+    //   (a) 最简单：用上一帧静态地图定位得到的 current_pose_（map -> base）。
+    //       但静态地图扫描只有 1 Hz；机器人快速转向时，上一帧的朝向可能已经
+    //       偏离很多。
+    //
+    //   (b) 推荐：用仿真的里程计做运动预测。仿真以 100 Hz 发布
+    //       odom -> base_link，可以查询当前扫描时刻的里程计位姿：
+    //         T_odom_base_now = lookupTransform(odom_frame_, base_frame_,
+    //                                           msg->header.stamp, timeout)
+    //       再用上一次已经算出的 map -> odom 修正把里程计位姿拉回 map：
+    //         T_map_base_guess = last_map_to_odom_ * T_odom_base_now
+    //       所以初始猜测是已保存的 map -> odom 修正与当前里程计位姿的乘积。
+    //       注意 last_map_to_odom_ 是上一次 GICP 后得到的 map -> odom，不是
+    //       map -> base；初始时它是单位变换，表示 map 和 odom 原点对齐。
+    //       如果 TF 查询失败，或者还没有可用的 map -> odom，就回退到 (a)。
+    //
+    //    伪代码：
+    //      Eigen::Isometry3d initial_guess = current_pose_;
+    //      if (query_odom_to_base_success && have_map_to_odom_) {
+    //        initial_guess = last_map_to_odom_ * odom_to_base;
+    //      }
+    //      auto result = registration_.align(
+    //          *target_cloud_, *source_cloud_, *target_tree_, initial_guess);
+    //
+    //    查询时使用扫描消息的时间戳，不要用当前时间；odom_tf_timeout_ 给出
+    //    允许等待的时间。查询失败（例如 TF 尚未到达）时捕获
+    //    tf2::TransformException 并回退。这个初始猜测只影响 GICP 是否容易收敛；
+    //    最终的 map -> base_link 仍由 result.T_target_source 给出。
     //    先检查 result.converged（以及内点数量），再更新 current_pose_。
     //
-    // 4. 发布 TF：
-    //    - 默认：map -> base_link；
-    //    - 组合模式：先查 odom -> base_link，再发 map -> odom，
-    //      T_map_odom = T_map_base * T_odom_base^{-1}。
-    //    不要每帧重置 current_pose_；组合模式 TF 查询失败时沿用上一次修正。
+    // 4. 计算并发布 map -> odom：
+    //    第 3 步如果已经成功查询到 odom -> base_link，可以直接复用；否则再查询
+    //    一次。然后计算
+    //      T_map_odom = T_map_base * T_odom_base^{-1}
+    //    并用 TransformBroadcaster 发布 map -> odom。
+    //    TF 查询失败时沿用上一次 map -> odom。
+    //    不要每帧重置 current_pose_。
     // ============================================================================
 
     (void)msg;
@@ -163,7 +188,6 @@ private:
   std::string map_frame_ = "map";
   std::string odom_frame_ = "odom";
   std::string base_frame_ = "base_link";
-  bool publish_map_to_odom_ = false;
   double odom_tf_timeout_ = 0.1;
   std::vector<double> initial_pose_{0.0, 0.0, 0.0};
   double target_voxel_size_ = 0.1;

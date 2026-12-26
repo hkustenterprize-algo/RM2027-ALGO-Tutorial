@@ -3,7 +3,7 @@
 <package format="3">
   <name>hw6_localization</name>
   <version>0.0.0</version>
-  <description>Navigation homework: simulate a 3D lidar and IMU, localize with GICP, and build an IMU/lidar odometry with IKFoM.</description>
+  <description>Navigation homework: simulate a 3D lidar and odometry, localize with GICP, and compute map to odom corrections.</description>
   <maintainer email="clwongbk@connect.ust.hk">Nicholas Wong</maintainer>
   <license>MIT</license>
 
@@ -19,7 +19,6 @@
   <depend>pcl_conversions</depend>
   <depend>libpcl-all-dev</depend>
   <depend>eigen</depend>
-  <depend>libboost-dev</depend>
 
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

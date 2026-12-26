@@ -20,15 +20,12 @@ find_package(ament_index_cpp REQUIRED)
 find_package(pcl_conversions REQUIRED)
 find_package(PCL REQUIRED COMPONENTS common io)
 find_package(Eigen3 REQUIRED)
-find_package(Boost REQUIRED)
 find_package(small_gicp REQUIRED)
 
 include_directories(
   include
-  include/IKFoM/IKFoM_toolkit
   ${PCL_INCLUDE_DIRS}
   ${EIGEN3_INCLUDE_DIRS}
-  ${Boost_INCLUDE_DIRS}
 )
 add_definitions(${PCL_DEFINITIONS})
 
@@ -42,7 +39,9 @@ ament_target_dependencies(simulation_node
   rclcpp
   sensor_msgs
   nav_msgs
+  geometry_msgs
   visualization_msgs
+  tf2_ros
   ament_index_cpp
   pcl_conversions
 )
@@ -58,19 +57,7 @@ ament_target_dependencies(localization_node
   pcl_conversions
 )
 
-add_executable(odometry_node src/odometry_node.cpp)
-target_link_libraries(odometry_node map_utils small_gicp::small_gicp Eigen3::Eigen ${PCL_LIBRARIES})
-ament_target_dependencies(odometry_node
-  rclcpp
-  sensor_msgs
-  nav_msgs
-  geometry_msgs
-  tf2_ros
-  ament_index_cpp
-  pcl_conversions
-)
-
-install(TARGETS simulation_node localization_node odometry_node
+install(TARGETS simulation_node localization_node
   DESTINATION lib/${PROJECT_NAME}
 )
 

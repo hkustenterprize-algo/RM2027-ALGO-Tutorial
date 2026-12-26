@@ -3,15 +3,18 @@ simulation_node:
     timer_period: 1.0
     warmup_period: 1.0
     scan_period: 0.2
-    imu_period: 0.05
     lidar_points: 400
     vertical_half_angle_deg: 30.0
     max_range: 30.0
     pose_std_xy: 0.25
     pose_std_yaw: 0.5
-    imu_acc_noise: 0.05
-    imu_gyro_noise: 0.005
     seed: 42
+    # 仿真里程计对真实机体系速度和偏航角速度积分。
+    # 速度噪声标准差 0.1 m/s，对应协方差 0.1^2 = 0.01。
+    # 角速度噪声标准差 1 deg/s，(1 deg/s)^2 约等于 0.0003 rad^2/s^2。
+    odom_period: 0.01
+    odom_linear_noise_cov: 0.01
+    odom_angular_noise_cov: 0.0003
 
 localization_node:
   ros__parameters:
@@ -19,23 +22,5 @@ localization_node:
     target_voxel_size: 0.1
     source_voxel_size: 0.1
     num_neighbors: 20
-    # 第 1 个启动文件使用 map -> base_link。
-    # 第 3 个启动文件会把 publish_map_to_odom 覆盖为 true，改为发布 map -> odom。
-    publish_map_to_odom: false
     odom_frame: odom
     odom_tf_timeout: 0.1
-
-odometry_node:
-  ros__parameters:
-    scan_topic: simulation/scan
-    imu_topic: simulation/imu
-    lidar_voxel_size: 0.1
-    num_neighbors: 20
-    local_map_frames: 20
-    # 6 个值表示 6x6 对角矩阵；也可以填 36 个值表示完整行优先矩阵。
-    # 顺序：[角速度 xyz, 线加速度 xyz]
-    q: [0.01, 0.01, 0.01, 100.0, 100.0, 100.0]
-    # 顺序：[位置 xyz, 旋转 xyz]
-    r_lidar: [0.01, 0.01, 0.01, 0.0001, 0.0001, 0.0001]
-    # 顺序：[角速度 xyz, 线加速度 xyz]
-    r_imu: [0.000025, 0.000025, 0.000025, 0.0025, 0.0025, 0.0025]
