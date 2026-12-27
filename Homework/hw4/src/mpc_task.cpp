@@ -55,6 +55,16 @@ int main(int argc, char** argv) {
     double u0 = 0.0;
     (void)solver;
     // TODO: 在此填写你的实现
+    std::vector<Eigen::Vector2d> x_ref(cfg.N);
+
+    for(int j=0; j<cfg.N; j++){
+      double t_future = (k + j + 1) * cfg.dt;
+      double p_ref_j = std::min(p_target, v_cruise * t_future);
+      double v_ref_j = (t_future < 1.75) ? v_cruise : 0.0;
+      x_ref[j] = Eigen::Vector2d(p_ref_j, v_ref_j);
+    }
+    Eigen::VectorXd u_seq = solver.solve(x_cur, x_ref, u_prev); 
+    u0 = std::clamp(u_seq(0), -cfg.a_max, cfg.a_max);
 
     ofs << std::fixed << std::setprecision(4)
         << t << "," << x_cur(0) << "," << x_cur(1) << "," << u0 << "," << p_ref_now << "\n";

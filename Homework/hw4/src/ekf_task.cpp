@@ -20,6 +20,11 @@ Vec5 predictState(const Vec5& x, double dt) {
   Vec5 x_next = x;
   (void)dt;
   // TODO: 在此填写你的实现
+  x_next(0) = x(0) + x(2) * cos(x(3)) * dt;
+  x_next(1) = x(1) + x(2) * sin(x(3)) * dt;
+  //x_next(2) = x(2);
+  x_next(3) = x(3) + x(4) * dt;
+  //x_next(4) = x(4);
   return x_next;
 }
 
@@ -31,6 +36,11 @@ Mat5 computeJacobianF(const Vec5& x, double dt) {
   (void)x;
   (void)dt;
   // TODO: 在此填写你的实现
+  F(0, 2) = cos(x(3)) * dt;
+  F(0, 3) = -x(2) * sin(x(3)) * dt;
+  F(1, 2) = sin(x(3)) * dt;
+  F(1, 3) = x(2) * cos(x(3)) * dt;
+  F(3, 4) = dt;
   return F;
 }
 
