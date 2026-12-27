@@ -3,7 +3,7 @@
     "C_Cpp.default.compilerPath": "/usr/bin/g++",
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/**",
-        "/opt/ros/jazzy/include/**",
+        "/opt/ros/lyrical/include/**",
         "/usr/include/**",
         "/usr/local/include/**"
     ]

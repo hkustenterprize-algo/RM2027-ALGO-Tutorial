@@ -16,8 +16,8 @@ target_link_libraries(fake_vision_detector Eigen3::Eigen)
 # ==================== TODO: 添加你自己的节点 ====================
 # 写好 sentry_motion_node 和 armor_localizer 后，取消下方注释即可（ament_cmake_auto 会自动链接 ROS 依赖并安装）：
 #
-# ament_auto_add_executable(sentry_motion_node src/sentry_motion_node.cpp)
-# target_link_libraries(sentry_motion_node Eigen3::Eigen)
+ament_auto_add_executable(sentry_motion_node src/sentry_motion_node.cpp)
+target_link_libraries(sentry_motion_node Eigen3::Eigen)
 #
 # ament_auto_add_executable(armor_localizer src/armor_localizer.cpp)
 # target_link_libraries(armor_localizer Eigen3::Eigen)
