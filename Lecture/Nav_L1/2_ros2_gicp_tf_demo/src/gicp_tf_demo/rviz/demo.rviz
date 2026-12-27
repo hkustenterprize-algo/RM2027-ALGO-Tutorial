@@ -1,0 +1,41 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Name: TF
+      Show Names: true
+    - Class: rviz_default_plugins/PointCloud2
+      Color: 180; 180; 180
+      Color Transformer: FlatColor
+      Enabled: true
+      Name: MapCloud
+      Size (m): 0.04
+      Topic:
+        Depth: 5
+        Reliability Policy: Reliable
+        Value: /map_cloud
+    - Class: rviz_default_plugins/PointCloud2
+      Color: 0; 255; 100
+      Color Transformer: FlatColor
+      Enabled: true
+      Name: ScanCloud
+      Size (m): 0.05
+      Topic:
+        Depth: 5
+        Reliability Policy: Best Effort
+        Value: /scan_cloud
+  Global Options:
+    Fixed Frame: map
+    Frame Rate: 30
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 12
+      Name: Current View

@@ -1,0 +1,18 @@
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Fallback>
+      <Sequence>
+        <LowHP low="{low_hp}"/>
+        <Resupply/>
+      </Sequence>
+      <SubTree ID="GoToGoalTask" goal="{goal}"/>
+      <Patrol/>
+    </Fallback>
+  </BehaviorTree>
+  <BehaviorTree ID="GoToGoalTask">
+    <Sequence>
+      <HasGoal goal="{goal}"/>
+      <GoToGoal goal="{goal}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,4 @@
+<ReactiveSequence>
+  <HasGoal goal="{goal}"/>
+  <GoToGoal goal="{goal}"/>
+</ReactiveSequence>

@@ -1,0 +1,26 @@
+simulation_node:
+  ros__parameters:
+    timer_period: 1.0
+    warmup_period: 1.0
+    scan_period: 0.2
+    lidar_points: 400
+    vertical_half_angle_deg: 30.0
+    max_range: 30.0
+    pose_std_xy: 0.25
+    pose_std_yaw: 0.5
+    seed: 42
+    # 仿真里程计对真实机体系速度和偏航角速度积分。
+    # 速度噪声标准差 0.1 m/s，对应协方差 0.1^2 = 0.01。
+    # 角速度噪声标准差 1 deg/s，(1 deg/s)^2 约等于 0.0003 rad^2/s^2。
+    odom_period: 0.01
+    odom_linear_noise_cov: 0.01
+    odom_angular_noise_cov: 0.0003
+
+localization_node:
+  ros__parameters:
+    scan_topic: simulation/scan_accumulated
+    target_voxel_size: 0.1
+    source_voxel_size: 0.1
+    num_neighbors: 20
+    odom_frame: odom
+    odom_tf_timeout: 0.1
