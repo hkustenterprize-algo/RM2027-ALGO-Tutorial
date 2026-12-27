@@ -28,12 +28,15 @@ struct MapData {
   }
 
   bool isOccupied(int col, int row) const {
-    return !inBounds(col, row) || occupancy[static_cast<size_t>(row) * width + col] >= 50;
+    return !inBounds(col, row) ||
+           occupancy[static_cast<size_t>(row) * width + col] >= 50;
   }
 
-  bool isFreeCell(int col, int row) const { return inBounds(col, row) && !isOccupied(col, row); }
+  bool isFreeCell(int col, int row) const {
+    return inBounds(col, row) && !isOccupied(col, row);
+  }
 
-  bool worldToCell(double x, double y, int& col, int& row) const {
+  bool worldToCell(double x, double y, int &col, int &row) const {
     col = static_cast<int>(std::floor((x - origin_x) / resolution));
     row = static_cast<int>(std::floor((y - origin_y) / resolution));
     return inBounds(col, row);
@@ -53,7 +56,8 @@ struct MapData {
 
 /// 加载二值 PGM 地图。PGM 约定为 0 = 障碍、255 = 空闲，
 /// 与本作业使用的地图一致。
-MapData loadMapPGM(const std::string& path, double resolution, double origin_x, double origin_y);
+MapData loadMapPGM(const std::string &path, double resolution, double origin_x,
+                   double origin_y);
 
 /// 构建地图的三维世界点云。
 ///
@@ -61,6 +65,7 @@ MapData loadMapPGM(const std::string& path, double resolution, double origin_x, 
 /// * 仅与空闲栅格 8 邻接的表面占据栅格贡献从 z = 0 到 wall_height 的竖直墙柱，
 /// * 内部占据栅格（八个邻域内没有空闲栅格）不采样，
 /// * 地图边界上的占据栅格只要与空闲栅格 8 邻接，也按同样方式采样。
-pcl::PointCloud<pcl::PointXYZ>::Ptr buildMapPointCloud(const MapData& map, double wall_height, double wall_step);
+pcl::PointCloud<pcl::PointXYZ>::Ptr
+buildMapPointCloud(const MapData &map, double wall_height, double wall_step);
 
-}  // 命名空间 hw6
+} // namespace hw6

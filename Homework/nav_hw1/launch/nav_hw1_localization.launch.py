@@ -45,6 +45,7 @@ def generate_launch_description():
         name="localization_node",
         output="screen",
         parameters=[config_file, common_parameters],
+        prefix=['gdb -ex run -ex "thread apply all bt" --batch --args'],
     )
 
     rviz_node = Node(

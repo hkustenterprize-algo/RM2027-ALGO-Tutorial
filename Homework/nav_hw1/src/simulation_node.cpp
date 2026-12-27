@@ -13,9 +13,9 @@
 
 #include <Eigen/Geometry>
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <nav_msgs/msg/occupancy_grid.hpp>
-#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <nav_msgs/msg/path.hpp>
 #include <pcl/point_cloud.h>
@@ -33,25 +33,30 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 
 double normalizeAngle(double angle) {
-  while (angle > kPi) angle -= 2.0 * kPi;
-  while (angle < -kPi) angle += 2.0 * kPi;
+  while (angle > kPi)
+    angle -= 2.0 * kPi;
+  while (angle < -kPi)
+    angle += 2.0 * kPi;
   return angle;
 }
 
-}  // namespace
+} // namespace
 
 class SimulationNode : public rclcpp::Node {
 public:
   SimulationNode() : Node("simulation_node") {
     const std::string default_map_file =
-        ament_index_cpp::get_package_share_directory("nav_hw1_localization") + "/map/map.pgm";
+        ament_index_cpp::get_package_share_directory("nav_hw1_localization") +
+        "/map/map.pgm";
 
-    map_file_ = this->declare_parameter<std::string>("map_file", default_map_file);
+    map_file_ =
+        this->declare_parameter<std::string>("map_file", default_map_file);
     resolution_ = this->declare_parameter<double>("resolution", 0.05);
     origin_x_ = this->declare_parameter<double>("origin_x", -7.5);
     origin_y_ = this->declare_parameter<double>("origin_y", -0.5);
     wall_height_ = this->declare_parameter<double>("wall_height", 5.0);
-    wall_sample_step_ = this->declare_parameter<double>("wall_sample_step", 0.2);
+    wall_sample_step_ =
+        this->declare_parameter<double>("wall_sample_step", 0.2);
     sensor_height_ = this->declare_parameter<double>("sensor_height", 0.3);
     timer_period_ = this->declare_parameter<double>("timer_period", 1.0);
     scan_period_ = this->declare_parameter<double>("scan_period", 0.2);
@@ -59,28 +64,35 @@ public:
     warmup_period_ = this->declare_parameter<double>("warmup_period", 1.0);
     pose_std_xy_ = this->declare_parameter<double>("pose_std_xy", 0.25);
     pose_std_yaw_ = this->declare_parameter<double>("pose_std_yaw", 0.15);
-    vertical_half_angle_deg_ = this->declare_parameter<double>("vertical_half_angle_deg", 30.0);
+    vertical_half_angle_deg_ =
+        this->declare_parameter<double>("vertical_half_angle_deg", 30.0);
     max_range_ = this->declare_parameter<double>("max_range", 30.0);
     odom_period_ = this->declare_parameter<double>("odom_period", 0.01);
-    odom_linear_noise_cov_ = this->declare_parameter<double>("odom_linear_noise_cov", 0.01);
-    odom_angular_noise_cov_ = this->declare_parameter<double>("odom_angular_noise_cov", 0.0003);
+    odom_linear_noise_cov_ =
+        this->declare_parameter<double>("odom_linear_noise_cov", 0.01);
+    odom_angular_noise_cov_ =
+        this->declare_parameter<double>("odom_angular_noise_cov", 0.0003);
     map_frame_ = this->declare_parameter<std::string>("map_frame", "map");
     odom_frame_ = this->declare_parameter<std::string>("odom_frame", "odom");
-    base_frame_ = this->declare_parameter<std::string>("base_frame", "base_link");
-    initial_pose_ = this->declare_parameter<std::vector<double>>("initial_pose", {0.0, 0.0, 0.0});
+    base_frame_ =
+        this->declare_parameter<std::string>("base_frame", "base_link");
+    initial_pose_ = this->declare_parameter<std::vector<double>>(
+        "initial_pose", {0.0, 0.0, 0.0});
     const int seed = this->declare_parameter<int>("seed", 42);
 
     if (initial_pose_.size() < 3) {
       throw std::runtime_error("initial_pose must be [x, y, yaw]");
     }
     if (timer_period_ <= 0.0 || scan_period_ <= 0.0 || odom_period_ <= 0.0) {
-      throw std::runtime_error("timer_period, scan_period and odom_period must be positive");
+      throw std::runtime_error(
+          "timer_period, scan_period and odom_period must be positive");
     }
     if (warmup_period_ < 0.0) {
       throw std::runtime_error("warmup_period must not be negative");
     }
     if (odom_linear_noise_cov_ < 0.0 || odom_angular_noise_cov_ < 0.0) {
-      throw std::runtime_error("odometry noise covariance must be non-negative");
+      throw std::runtime_error(
+          "odometry noise covariance must be non-negative");
     }
 
     rng_.seed(static_cast<std::mt19937::result_type>(seed));
@@ -95,34 +107,44 @@ public:
     map_ = hw6::loadMapPGM(map_file_, resolution_, origin_x_, origin_y_);
     map_cloud_ = hw6::buildMapPointCloud(map_, wall_height_, wall_sample_step_);
 
-    // 每个 5 Hz 消息使用同一组 400 条固定射线，避免随机换射线导致 GICP 对应关系抖动。
+    // 每个 5 Hz 消息使用同一组 400 条固定射线，避免随机换射线导致 GICP
+    // 对应关系抖动。
     const double half_angle = vertical_half_angle_deg_ * kPi / 180.0;
     std::uniform_real_distribution<double> beam_azimuth(0.0, 2.0 * kPi);
-    std::uniform_real_distribution<double> beam_elevation(-half_angle, half_angle);
+    std::uniform_real_distribution<double> beam_elevation(-half_angle,
+                                                          half_angle);
     beam_directions_.reserve(static_cast<size_t>(lidar_points_));
     for (int i = 0; i < lidar_points_; ++i) {
       beam_directions_.emplace_back(beam_azimuth(rng_), beam_elevation(rng_));
     }
 
-    RCLCPP_INFO(get_logger(), "Loaded map %s: %dx%d cells, %.3f m/cell, origin=(%.2f, %.2f)",
-                map_file_.c_str(), map_.width, map_.height, map_.resolution, map_.origin_x,
-                map_.origin_y);
-    RCLCPP_INFO(get_logger(), "Map point cloud has %zu points", map_cloud_->points.size());
     RCLCPP_INFO(get_logger(),
-                "Simulation rates: waypoint %.1f Hz, raw lidar generation %.1f Hz (%d points), "
-                "published accumulated lidar %.1f Hz (%d points), simulated odometry %.1f Hz, "
+                "Loaded map %s: %dx%d cells, %.3f m/cell, origin=(%.2f, %.2f)",
+                map_file_.c_str(), map_.width, map_.height, map_.resolution,
+                map_.origin_x, map_.origin_y);
+    RCLCPP_INFO(get_logger(), "Map point cloud has %zu points",
+                map_cloud_->points.size());
+    RCLCPP_INFO(get_logger(),
+                "Simulation rates: waypoint %.1f Hz, raw lidar generation %.1f "
+                "Hz (%d points), "
+                "published accumulated lidar %.1f Hz (%d points), simulated "
+                "odometry %.1f Hz, "
                 "stationary warm-up %.1f s",
-                1.0 / timer_period_, 1.0 / scan_period_, lidar_points_, 1.0 / timer_period_,
-                accumulation_scans_ * lidar_points_, 1.0 / odom_period_, warmup_period_);
+                1.0 / timer_period_, 1.0 / scan_period_, lidar_points_,
+                1.0 / timer_period_, accumulation_scans_ * lidar_points_,
+                1.0 / odom_period_, warmup_period_);
 
-    auto static_qos = rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable();
-    map_pub_ = create_publisher<nav_msgs::msg::OccupancyGrid>("map", static_qos);
-    map_cloud_pub_ = create_publisher<sensor_msgs::msg::PointCloud2>("map_cloud", static_qos);
-    accumulated_scan_pub_ =
-        create_publisher<sensor_msgs::msg::PointCloud2>("simulation/scan_accumulated", 10);
+    auto static_qos =
+        rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable();
+    map_pub_ =
+        create_publisher<nav_msgs::msg::OccupancyGrid>("map", static_qos);
+    map_cloud_pub_ = create_publisher<sensor_msgs::msg::PointCloud2>(
+        "map_cloud", static_qos);
+    accumulated_scan_pub_ = create_publisher<sensor_msgs::msg::PointCloud2>(
+        "simulation/scan_accumulated", 10);
     odometry_pub_ = create_publisher<nav_msgs::msg::Odometry>("odometry", 10);
-    marker_pub_ =
-        create_publisher<visualization_msgs::msg::Marker>("simulation/true_pose", static_qos);
+    marker_pub_ = create_publisher<visualization_msgs::msg::Marker>(
+        "simulation/true_pose", static_qos);
     gt_path_pub_ = create_publisher<nav_msgs::msg::Path>("gt_path", 10);
     odom_path_pub_ = create_publisher<nav_msgs::msg::Path>("odom_path", 10);
     gt_path_.header.frame_id = map_frame_;
@@ -140,15 +162,17 @@ public:
     publishMap();
 
     if (warmup_period_ > 0.0) {
-      warmup_timer_ = create_wall_timer(std::chrono::duration<double>(warmup_period_), [this]() {
-        warmup_timer_->cancel();
-        beginMotion();
-      });
+      warmup_timer_ = create_wall_timer(
+          std::chrono::duration<double>(warmup_period_), [this]() {
+            warmup_timer_->cancel();
+            beginMotion();
+          });
     }
-    scan_timer_ = create_wall_timer(
-        std::chrono::duration<double>(scan_period_), [this]() { onScanTimer(); });
-    odometry_timer_ = create_wall_timer(
-        std::chrono::duration<double>(odom_period_), [this]() { onOdometryTimer(); });
+    scan_timer_ = create_wall_timer(std::chrono::duration<double>(scan_period_),
+                                    [this]() { onScanTimer(); });
+    odometry_timer_ =
+        create_wall_timer(std::chrono::duration<double>(odom_period_),
+                          [this]() { onOdometryTimer(); });
   }
 
 private:
@@ -188,13 +212,15 @@ private:
     }
 
     RCLCPP_WARN(get_logger(),
-                "Initial pose (%.2f, %.2f) is not in a free cell, moving it to the closest free cell",
+                "Initial pose (%.2f, %.2f) is not in a free cell, moving it to "
+                "the closest free cell",
                 pose_.x, pose_.y);
     double best_distance = std::numeric_limits<double>::max();
     Pose2D best_pose = pose_;
     for (int row = 0; row < map_.height; ++row) {
       for (int col = 0; col < map_.width; ++col) {
-        if (!map_.isFreeCell(col, row)) continue;
+        if (!map_.isFreeCell(col, row))
+          continue;
         const Eigen::Vector2d center = map_.cellCenter(col, row);
         const double dx = center.x() - pose_.x;
         const double dy = center.y() - pose_.y;
@@ -231,7 +257,8 @@ private:
 
     updateCurrentPoseForMarker();
     RCLCPP_INFO(get_logger(),
-                "Stationary warm-up for %.2f s: nodes can initialize before motion starts",
+                "Stationary warm-up for %.2f s: nodes can initialize before "
+                "motion starts",
                 warmup_period_);
   }
 
@@ -240,42 +267,54 @@ private:
     segment_end_time_ = segment_start_time_ + timer_period_;
     current_segment_ = makeSegment(segment_start_time_, segment_end_time_);
     updateCurrentPoseForMarker();
-    RCLCPP_INFO(get_logger(), "Motion started at trajectory pose: x=%.3f m, y=%.3f m, yaw=%.3f rad",
-                pose_.x, pose_.y, pose_.yaw);
-    waypoint_timer_ = create_wall_timer(
-        std::chrono::duration<double>(timer_period_), [this]() { onWaypointTimer(); });
+    RCLCPP_INFO(
+        get_logger(),
+        "Motion started at trajectory pose: x=%.3f m, y=%.3f m, yaw=%.3f rad",
+        pose_.x, pose_.y, pose_.yaw);
+    waypoint_timer_ =
+        create_wall_timer(std::chrono::duration<double>(timer_period_),
+                          [this]() { onWaypointTimer(); });
   }
 
   // 端点速度由最近 4 个路点做单边三次差分估计，段内用三次 Hermite 插值。
   // IMU 的真值加速度和角速度由这段轨迹的一阶、二阶导数得到。
-  Eigen::Vector2d backwardDerivative(const std::deque<Eigen::Vector2d>& history) const {
+  Eigen::Vector2d
+  backwardDerivative(const std::deque<Eigen::Vector2d> &history) const {
     const size_t n = history.size();
     const double h = timer_period_;
-    if (n <= 1) return Eigen::Vector2d::Zero();
-    if (n == 2) return (history[n - 1] - history[n - 2]) / h;
+    if (n <= 1)
+      return Eigen::Vector2d::Zero();
+    if (n == 2)
+      return (history[n - 1] - history[n - 2]) / h;
     if (n == 3) {
-      return (3.0 * history[n - 1] - 4.0 * history[n - 2] + history[n - 3]) / (2.0 * h);
+      return (3.0 * history[n - 1] - 4.0 * history[n - 2] + history[n - 3]) /
+             (2.0 * h);
     }
-    return (11.0 * history[n - 1] - 18.0 * history[n - 2] + 9.0 * history[n - 3] -
-            2.0 * history[n - 4]) /
+    return (11.0 * history[n - 1] - 18.0 * history[n - 2] +
+            9.0 * history[n - 3] - 2.0 * history[n - 4]) /
            (6.0 * h);
   }
 
-  double backwardDerivative(const std::deque<double>& history) const {
+  double backwardDerivative(const std::deque<double> &history) const {
     const size_t n = history.size();
     const double h = timer_period_;
-    if (n <= 1) return 0.0;
-    if (n == 2) return (history[n - 1] - history[n - 2]) / h;
+    if (n <= 1)
+      return 0.0;
+    if (n == 2)
+      return (history[n - 1] - history[n - 2]) / h;
     if (n == 3) {
-      return (3.0 * history[n - 1] - 4.0 * history[n - 2] + history[n - 3]) / (2.0 * h);
+      return (3.0 * history[n - 1] - 4.0 * history[n - 2] + history[n - 3]) /
+             (2.0 * h);
     }
-    return (11.0 * history[n - 1] - 18.0 * history[n - 2] + 9.0 * history[n - 3] -
-            2.0 * history[n - 4]) /
+    return (11.0 * history[n - 1] - 18.0 * history[n - 2] +
+            9.0 * history[n - 3] - 2.0 * history[n - 4]) /
            (6.0 * h);
   }
 
-  static Eigen::Vector2d hermite(double u, const Eigen::Vector2d& p0, const Eigen::Vector2d& p1,
-                                 const Eigen::Vector2d& v0, const Eigen::Vector2d& v1, double T) {
+  static Eigen::Vector2d hermite(double u, const Eigen::Vector2d &p0,
+                                 const Eigen::Vector2d &p1,
+                                 const Eigen::Vector2d &v0,
+                                 const Eigen::Vector2d &v1, double T) {
     const double h00 = 2.0 * u * u * u - 3.0 * u * u + 1.0;
     const double h10 = u * u * u - 2.0 * u * u + u;
     const double h01 = -2.0 * u * u * u + 3.0 * u * u;
@@ -283,9 +322,11 @@ private:
     return h00 * p0 + h10 * T * v0 + h01 * p1 + h11 * T * v1;
   }
 
-  static Eigen::Vector2d hermiteDerivative(double u, const Eigen::Vector2d& p0,
-                                           const Eigen::Vector2d& p1, const Eigen::Vector2d& v0,
-                                           const Eigen::Vector2d& v1, double T) {
+  static Eigen::Vector2d hermiteDerivative(double u, const Eigen::Vector2d &p0,
+                                           const Eigen::Vector2d &p1,
+                                           const Eigen::Vector2d &v0,
+                                           const Eigen::Vector2d &v1,
+                                           double T) {
     const double d00 = 6.0 * u * u - 6.0 * u;
     const double d10 = 3.0 * u * u - 4.0 * u + 1.0;
     const double d01 = -6.0 * u * u + 6.0 * u;
@@ -293,10 +334,10 @@ private:
     return (d00 * p0 + d10 * T * v0 + d01 * p1 + d11 * T * v1) / T;
   }
 
-  static Eigen::Vector2d hermiteSecondDerivative(double u, const Eigen::Vector2d& p0,
-                                                 const Eigen::Vector2d& p1,
-                                                 const Eigen::Vector2d& v0,
-                                                 const Eigen::Vector2d& v1, double T) {
+  static Eigen::Vector2d
+  hermiteSecondDerivative(double u, const Eigen::Vector2d &p0,
+                          const Eigen::Vector2d &p1, const Eigen::Vector2d &v0,
+                          const Eigen::Vector2d &v1, double T) {
     const double dd00 = 12.0 * u - 6.0;
     const double dd10 = 6.0 * u - 4.0;
     const double dd01 = -12.0 * u + 6.0;
@@ -304,7 +345,8 @@ private:
     return (dd00 * p0 + dd10 * T * v0 + dd01 * p1 + dd11 * T * v1) / (T * T);
   }
 
-  static double scalarHermite(double u, double y0, double y1, double w0, double w1, double T) {
+  static double scalarHermite(double u, double y0, double y1, double w0,
+                              double w1, double T) {
     const double h00 = 2.0 * u * u * u - 3.0 * u * u + 1.0;
     const double h10 = u * u * u - 2.0 * u * u + u;
     const double h01 = -2.0 * u * u * u + 3.0 * u * u;
@@ -312,8 +354,8 @@ private:
     return h00 * y0 + h10 * T * w0 + h01 * y1 + h11 * T * w1;
   }
 
-  static double scalarHermiteDerivative(double u, double y0, double y1, double w0, double w1,
-                                        double T) {
+  static double scalarHermiteDerivative(double u, double y0, double y1,
+                                        double w0, double w1, double T) {
     const double d00 = 6.0 * u * u - 6.0 * u;
     const double d10 = 3.0 * u * u - 4.0 * u + 1.0;
     const double d01 = -6.0 * u * u + 6.0 * u;
@@ -321,26 +363,32 @@ private:
     return (d00 * y0 + d10 * T * w0 + d01 * y1 + d11 * T * w1) / T;
   }
 
-  Motion evaluateSegment(const Segment& s, double time) const {
+  Motion evaluateSegment(const Segment &s, double time) const {
     const double T = s.t1 - s.t0;
     const double u = std::clamp((time - s.t0) / T, 0.0, 1.0);
     Motion motion;
     motion.pose.x = hermite(u, s.p0, s.p1, s.v0, s.v1, T).x();
     motion.pose.y = hermite(u, s.p0, s.p1, s.v0, s.v1, T).y();
     motion.velocity_world = hermiteDerivative(u, s.p0, s.p1, s.v0, s.v1, T);
-    motion.acceleration_world = hermiteSecondDerivative(u, s.p0, s.p1, s.v0, s.v1, T);
-    motion.pose.yaw = scalarHermite(u, s.yaw0, s.yaw1, s.yaw_rate0, s.yaw_rate1, T);
-    motion.yaw_rate = scalarHermiteDerivative(u, s.yaw0, s.yaw1, s.yaw_rate0, s.yaw_rate1, T);
+    motion.acceleration_world =
+        hermiteSecondDerivative(u, s.p0, s.p1, s.v0, s.v1, T);
+    motion.pose.yaw =
+        scalarHermite(u, s.yaw0, s.yaw1, s.yaw_rate0, s.yaw_rate1, T);
+    motion.yaw_rate =
+        scalarHermiteDerivative(u, s.yaw0, s.yaw1, s.yaw_rate0, s.yaw_rate1, T);
     return motion;
   }
 
-  Motion currentMotion() const { return evaluateSegment(current_segment_, now().seconds()); }
+  Motion currentMotion() const {
+    return evaluateSegment(current_segment_, now().seconds());
+  }
 
-  bool segmentIsFree(const Segment& s) const {
+  bool segmentIsFree(const Segment &s) const {
     for (int i = 0; i <= 20; ++i) {
       const double u = static_cast<double>(i) / 20.0;
       const Eigen::Vector2d p = hermite(u, s.p0, s.p1, s.v0, s.v1, s.t1 - s.t0);
-      if (!map_.isFree(p.x(), p.y())) return false;
+      if (!map_.isFree(p.x(), p.y()))
+        return false;
     }
     return true;
   }
@@ -348,7 +396,8 @@ private:
   Segment makeSegment(double start_time, double end_time) {
     const Eigen::Vector2d current_position = position_history_.back();
     const double current_yaw = yaw_history_.back();
-    const Eigen::Vector2d start_velocity = backwardDerivative(position_history_);
+    const Eigen::Vector2d start_velocity =
+        backwardDerivative(position_history_);
     const double start_yaw_rate = backwardDerivative(yaw_history_);
 
     std::normal_distribution<double> position_noise(0.0, pose_std_xy_);
@@ -356,17 +405,21 @@ private:
 
     Segment segment;
     for (int attempt = 0; attempt < 200; ++attempt) {
-      const Eigen::Vector2d candidate(current_position.x() + position_noise(rng_),
-                                      current_position.y() + position_noise(rng_));
-      if (!map_.isFree(candidate.x(), candidate.y())) continue;
+      const Eigen::Vector2d candidate(
+          current_position.x() + position_noise(rng_),
+          current_position.y() + position_noise(rng_));
+      if (!map_.isFree(candidate.x(), candidate.y()))
+        continue;
       const double candidate_yaw = current_yaw + yaw_noise(rng_);
 
       auto extended_positions = position_history_;
       auto extended_yaws = yaw_history_;
       extended_positions.push_back(candidate);
       extended_yaws.push_back(candidate_yaw);
-      while (extended_positions.size() > 4) extended_positions.pop_front();
-      while (extended_yaws.size() > 4) extended_yaws.pop_front();
+      while (extended_positions.size() > 4)
+        extended_positions.pop_front();
+      while (extended_yaws.size() > 4)
+        extended_yaws.pop_front();
 
       segment.t0 = start_time;
       segment.t1 = end_time;
@@ -379,7 +432,8 @@ private:
       segment.yaw_rate0 = start_yaw_rate;
       segment.yaw_rate1 = backwardDerivative(extended_yaws);
 
-      if (!segmentIsFree(segment)) continue;
+      if (!segmentIsFree(segment))
+        continue;
 
       position_history_ = std::move(extended_positions);
       yaw_history_ = std::move(extended_yaws);
@@ -387,7 +441,9 @@ private:
     }
 
     // 极端情况下退化为保持当前位置，避免仿真中断。
-    RCLCPP_WARN(get_logger(), "Could not find a collision-free waypoint, keeping current pose");
+    RCLCPP_WARN(
+        get_logger(),
+        "Could not find a collision-free waypoint, keeping current pose");
     segment.t0 = start_time;
     segment.t1 = end_time;
     segment.p0 = current_position;
@@ -400,8 +456,10 @@ private:
     segment.yaw_rate1 = 0.0;
     position_history_.push_back(current_position);
     yaw_history_.push_back(current_yaw);
-    while (position_history_.size() > 4) position_history_.pop_front();
-    while (yaw_history_.size() > 4) yaw_history_.pop_front();
+    while (position_history_.size() > 4)
+      position_history_.pop_front();
+    while (yaw_history_.size() > 4)
+      yaw_history_.pop_front();
     return segment;
   }
 
@@ -417,11 +475,14 @@ private:
     const auto scan = simulateScan(motion.pose, lidar_points_);
 
     const Eigen::Matrix3d rotation =
-        Eigen::AngleAxisd(motion.pose.yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
-    const Eigen::Vector3d sensor_position(motion.pose.x, motion.pose.y, sensor_height_);
-    for (const auto& point : scan->points) {
+        Eigen::AngleAxisd(motion.pose.yaw, Eigen::Vector3d::UnitZ())
+            .toRotationMatrix();
+    const Eigen::Vector3d sensor_position(motion.pose.x, motion.pose.y,
+                                          sensor_height_);
+    for (const auto &point : scan->points) {
       const Eigen::Vector3d base_point(point.x, point.y, point.z);
-      accumulated_world_points_.push_back(sensor_position + rotation * base_point);
+      accumulated_world_points_.push_back(sensor_position +
+                                          rotation * base_point);
     }
 
     ++scans_since_accumulated_;
@@ -433,7 +494,8 @@ private:
     publishTruePose(stamp, motion.pose);
     RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 1000,
                          "True pose: x=%.3f m, y=%.3f m, yaw=%.3f rad",
-                         motion.pose.x, motion.pose.y, normalizeAngle(motion.pose.yaw));
+                         motion.pose.x, motion.pose.y,
+                         normalizeAngle(motion.pose.yaw));
   }
 
   void onOdometryTimer() {
@@ -441,14 +503,17 @@ private:
     const double time = stamp.seconds();
     const double dt = time - last_odometry_time_;
     last_odometry_time_ = time;
-    if (dt <= 0.0 || dt > 0.5) return;
+    if (dt <= 0.0 || dt > 0.5)
+      return;
 
     const Motion motion = evaluateSegment(current_segment_, time);
     const double cos_true_yaw = std::cos(motion.pose.yaw);
     const double sin_true_yaw = std::sin(motion.pose.yaw);
     const Eigen::Vector2d true_body_velocity(
-        cos_true_yaw * motion.velocity_world.x() + sin_true_yaw * motion.velocity_world.y(),
-        -sin_true_yaw * motion.velocity_world.x() + cos_true_yaw * motion.velocity_world.y());
+        cos_true_yaw * motion.velocity_world.x() +
+            sin_true_yaw * motion.velocity_world.y(),
+        -sin_true_yaw * motion.velocity_world.x() +
+            cos_true_yaw * motion.velocity_world.y());
 
     std::normal_distribution<double> normal(0.0, 1.0);
     const double linear_noise_std = std::sqrt(odom_linear_noise_cov_);
@@ -456,21 +521,25 @@ private:
     Eigen::Vector2d measured_body_velocity = true_body_velocity;
     measured_body_velocity.x() += normal(rng_) * linear_noise_std;
     measured_body_velocity.y() += normal(rng_) * linear_noise_std;
-    const double measured_yaw_rate = motion.yaw_rate + normal(rng_) * angular_noise_std;
+    const double measured_yaw_rate =
+        motion.yaw_rate + normal(rng_) * angular_noise_std;
 
     const double cos_odom_yaw = std::cos(odometry_pose_.yaw);
     const double sin_odom_yaw = std::sin(odometry_pose_.yaw);
     odometry_pose_.x += (cos_odom_yaw * measured_body_velocity.x() -
-                         sin_odom_yaw * measured_body_velocity.y()) * dt;
+                         sin_odom_yaw * measured_body_velocity.y()) *
+                        dt;
     odometry_pose_.y += (sin_odom_yaw * measured_body_velocity.x() +
-                         cos_odom_yaw * measured_body_velocity.y()) * dt;
-    odometry_pose_.yaw = normalizeAngle(odometry_pose_.yaw + measured_yaw_rate * dt);
+                         cos_odom_yaw * measured_body_velocity.y()) *
+                        dt;
+    odometry_pose_.yaw =
+        normalizeAngle(odometry_pose_.yaw + measured_yaw_rate * dt);
 
     publishOdometry(stamp, measured_body_velocity, measured_yaw_rate);
   }
 
-  void publishOdometry(const rclcpp::Time& stamp,
-                       const Eigen::Vector2d& body_velocity, double yaw_rate) {
+  void publishOdometry(const rclcpp::Time &stamp,
+                       const Eigen::Vector2d &body_velocity, double yaw_rate) {
     nav_msgs::msg::Odometry odometry;
     odometry.header.stamp = stamp;
     odometry.header.frame_id = odom_frame_;
@@ -506,13 +575,14 @@ private:
     tf_broadcaster_->sendTransform(transform);
   }
 
-  void publishAccumulatedScan(const rclcpp::Time& stamp, const Pose2D& pose) {
+  void publishAccumulatedScan(const rclcpp::Time &stamp, const Pose2D &pose) {
     const Eigen::Matrix3d rotation =
-        Eigen::AngleAxisd(pose.yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+        Eigen::AngleAxisd(pose.yaw, Eigen::Vector3d::UnitZ())
+            .toRotationMatrix();
     const Eigen::Vector3d sensor_position(pose.x, pose.y, sensor_height_);
     pcl::PointCloud<pcl::PointXYZ> cloud;
     cloud.points.reserve(accumulated_world_points_.size());
-    for (const auto& world_point : accumulated_world_points_) {
+    for (const auto &world_point : accumulated_world_points_) {
       const Eigen::Vector3d base_point =
           rotation.transpose() * (world_point - sensor_position);
       cloud.points.emplace_back(static_cast<float>(base_point.x()),
@@ -530,13 +600,15 @@ private:
     accumulated_scan_pub_->publish(msg);
   }
 
-  pcl::PointCloud<pcl::PointXYZ>::Ptr simulateScan(const Pose2D& pose, int num_points) {
+  pcl::PointCloud<pcl::PointXYZ>::Ptr simulateScan(const Pose2D &pose,
+                                                   int num_points) {
     auto scan = pcl::make_shared<pcl::PointCloud<pcl::PointXYZ>>();
     scan->points.reserve(static_cast<size_t>(num_points));
 
     const double half_angle = vertical_half_angle_deg_ * kPi / 180.0;
     std::uniform_real_distribution<double> azimuth_distribution(0.0, 2.0 * kPi);
-    std::uniform_real_distribution<double> elevation_distribution(-half_angle, half_angle);
+    std::uniform_real_distribution<double> elevation_distribution(-half_angle,
+                                                                  half_angle);
     const Eigen::Vector3d sensor_position(pose.x, pose.y, sensor_height_);
     const double cos_yaw = std::cos(pose.yaw);
     const double sin_yaw = std::sin(pose.yaw);
@@ -545,7 +617,8 @@ private:
       const Eigen::Vector2d fixed_direction =
           beam < static_cast<int>(beam_directions_.size())
               ? beam_directions_[static_cast<size_t>(beam)]
-              : Eigen::Vector2d(azimuth_distribution(rng_), elevation_distribution(rng_));
+              : Eigen::Vector2d(azimuth_distribution(rng_),
+                                elevation_distribution(rng_));
       double azimuth = fixed_direction.x();
       double elevation = fixed_direction.y();
       Eigen::Vector3d world_hit;
@@ -555,12 +628,13 @@ private:
         elevation = elevation_distribution(rng_);
         ++attempts;
       }
-      if (attempts >= 100) continue;
+      if (attempts >= 100)
+        continue;
 
       const Eigen::Vector3d relative = world_hit - sensor_position;
-      const Eigen::Vector3d base_point(cos_yaw * relative.x() + sin_yaw * relative.y(),
-                                       -sin_yaw * relative.x() + cos_yaw * relative.y(),
-                                       relative.z());
+      const Eigen::Vector3d base_point(
+          cos_yaw * relative.x() + sin_yaw * relative.y(),
+          -sin_yaw * relative.x() + cos_yaw * relative.y(), relative.z());
       scan->points.emplace_back(static_cast<float>(base_point.x()),
                                 static_cast<float>(base_point.y()),
                                 static_cast<float>(base_point.z()));
@@ -576,18 +650,21 @@ private:
     return scan;
   }
 
-  bool raycast(const Pose2D& pose, double azimuth, double elevation,
-               Eigen::Vector3d& hit) const {
+  bool raycast(const Pose2D &pose, double azimuth, double elevation,
+               Eigen::Vector3d &hit) const {
     const double cos_elevation = std::cos(elevation);
     const double sin_elevation = std::sin(elevation);
-    if (cos_elevation < 1e-9) return false;
+    if (cos_elevation < 1e-9)
+      return false;
 
     const double world_azimuth = pose.yaw + azimuth;
     const double hx = std::cos(world_azimuth);
     const double hy = std::sin(world_azimuth);
 
     int col = 0, row = 0;
-    if (!map_.worldToCell(pose.x, pose.y, col, row) || !map_.isFreeCell(col, row)) return false;
+    if (!map_.worldToCell(pose.x, pose.y, col, row) ||
+        !map_.isFreeCell(col, row))
+      return false;
 
     double floor_horizontal_distance = std::numeric_limits<double>::infinity();
     if (sin_elevation < -1e-9) {
@@ -600,11 +677,15 @@ private:
     double delta_x = std::numeric_limits<double>::infinity();
     if (hx > 1e-12) {
       step_x = 1;
-      max_x = (map_.origin_x + static_cast<double>(col + 1) * map_.resolution - pose.x) / hx;
+      max_x = (map_.origin_x + static_cast<double>(col + 1) * map_.resolution -
+               pose.x) /
+              hx;
       delta_x = map_.resolution / hx;
     } else if (hx < -1e-12) {
       step_x = -1;
-      max_x = (map_.origin_x + static_cast<double>(col) * map_.resolution - pose.x) / hx;
+      max_x = (map_.origin_x + static_cast<double>(col) * map_.resolution -
+               pose.x) /
+              hx;
       delta_x = map_.resolution / (-hx);
     }
 
@@ -613,11 +694,15 @@ private:
     double delta_y = std::numeric_limits<double>::infinity();
     if (hy > 1e-12) {
       step_y = 1;
-      max_y = (map_.origin_y + static_cast<double>(row + 1) * map_.resolution - pose.y) / hy;
+      max_y = (map_.origin_y + static_cast<double>(row + 1) * map_.resolution -
+               pose.y) /
+              hy;
       delta_y = map_.resolution / hy;
     } else if (hy < -1e-12) {
       step_y = -1;
-      max_y = (map_.origin_y + static_cast<double>(row) * map_.resolution - pose.y) / hy;
+      max_y = (map_.origin_y + static_cast<double>(row) * map_.resolution -
+               pose.y) /
+              hy;
       delta_y = map_.resolution / (-hy);
     }
 
@@ -625,7 +710,8 @@ private:
       const double next_cell_distance = std::min(max_x, max_y);
       if (floor_horizontal_distance < next_cell_distance) {
         const double distance = floor_horizontal_distance / cos_elevation;
-        if (distance > max_range_) return false;
+        if (distance > max_range_)
+          return false;
         hit = {pose.x + hx * floor_horizontal_distance,
                pose.y + hy * floor_horizontal_distance, 0.0};
         return true;
@@ -641,9 +727,11 @@ private:
         horizontal_distance = max_y;
         max_y += delta_y;
       }
-      if (!map_.inBounds(col, row)) return false;
+      if (!map_.inBounds(col, row))
+        return false;
       const double distance = horizontal_distance / cos_elevation;
-      if (distance > max_range_) return false;
+      if (distance > max_range_)
+        return false;
 
       if (map_.isOccupied(col, row)) {
         const double z = sensor_height_ + distance * sin_elevation;
@@ -656,7 +744,7 @@ private:
     }
   }
 
-  void publishTruePose(const rclcpp::Time& stamp, const Pose2D& pose) {
+  void publishTruePose(const rclcpp::Time &stamp, const Pose2D &pose) {
     visualization_msgs::msg::Marker marker;
     marker.header.stamp = stamp;
     marker.header.frame_id = map_frame_;
@@ -667,7 +755,8 @@ private:
     marker.pose.position.x = pose.x;
     marker.pose.position.y = pose.y;
     marker.pose.position.z = sensor_height_;
-    const Eigen::Quaterniond orientation(Eigen::AngleAxisd(pose.yaw, Eigen::Vector3d::UnitZ()));
+    const Eigen::Quaterniond orientation(
+        Eigen::AngleAxisd(pose.yaw, Eigen::Vector3d::UnitZ()));
     marker.pose.orientation.x = orientation.x();
     marker.pose.orientation.y = orientation.y();
     marker.pose.orientation.z = orientation.z();
@@ -684,23 +773,26 @@ private:
     appendAndPublishPath(odom_path_, odom_path_pub_, stamp, odometry_pose_);
   }
 
-  void appendAndPublishPath(nav_msgs::msg::Path& path,
-                            const rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr& pub,
-                            const rclcpp::Time& stamp, const Pose2D& p) {
+  void appendAndPublishPath(
+      nav_msgs::msg::Path &path,
+      const rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr &pub,
+      const rclcpp::Time &stamp, const Pose2D &p) {
     geometry_msgs::msg::PoseStamped ps;
     ps.header.stamp = stamp;
     ps.header.frame_id = map_frame_;
     ps.pose.position.x = p.x;
     ps.pose.position.y = p.y;
     ps.pose.position.z = sensor_height_;
-    const Eigen::Quaterniond q(Eigen::AngleAxisd(p.yaw, Eigen::Vector3d::UnitZ()));
+    const Eigen::Quaterniond q(
+        Eigen::AngleAxisd(p.yaw, Eigen::Vector3d::UnitZ()));
     ps.pose.orientation.x = q.x();
     ps.pose.orientation.y = q.y();
     ps.pose.orientation.z = q.z();
     ps.pose.orientation.w = q.w();
     path.header.stamp = stamp;
     path.poses.push_back(ps);
-    if (path.poses.size() > 600) path.poses.erase(path.poses.begin());
+    if (path.poses.size() > 600)
+      path.poses.erase(path.poses.begin());
     pub->publish(path);
   }
 
@@ -775,7 +867,8 @@ private:
 
   rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr map_pub_;
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_cloud_pub_;
-  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr accumulated_scan_pub_;
+  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr
+      accumulated_scan_pub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odometry_pub_;
   rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr marker_pub_;
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr gt_path_pub_;
@@ -789,7 +882,7 @@ private:
   rclcpp::TimerBase::SharedPtr odometry_timer_;
 };
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
   rclcpp::init(argc, argv);
   rclcpp::spin(std::make_shared<SimulationNode>());
   rclcpp::shutdown();

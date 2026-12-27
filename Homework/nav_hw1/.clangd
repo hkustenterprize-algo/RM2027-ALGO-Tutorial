@@ -1,0 +1,2 @@
+CompileFlags:
+  CompilationDatabase: ./build  # Path to directory (relative to this .clangd file or absolute)
