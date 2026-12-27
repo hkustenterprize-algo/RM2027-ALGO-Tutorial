@@ -16,8 +16,9 @@ namespace RM2027
 
 namespace
 {
-constexpr double kPitchLimit = 0.523599;
-
+  constexpr double kSmallYawLimit = 0.610865;
+  constexpr double kPitchLimit = 0.523599;
+  constexpr double kPi = 3.14159265358979323846;
 } 
 
 GimbalTracker::GimbalTracker() : Node("gimbal_tracker")
@@ -47,18 +48,40 @@ void GimbalTracker::updateGimbal()
         "world", "base_link", tf2::TimePointZero);
       const Eigen::Isometry3d T_world_base = tf2::transformToEigen(transform);
       const Eigen::Vector3d p_base = T_world_base.inverse() * target_world_;
+      
+      double alpha = std::atan2(p_base.y(), p_base.x());
 
-      const double r = std::hypot(p_base.x(), p_base.y());
-      main_angle_ = std::atan2(p_base.y(), p_base.x());
-
-      const double A = r - 0.4;
-      const double B = p_base.z() - 0.1;
-      const double R = std::hypot(A, B);
-      double pitch = 0.0;
-      if (R > 1e-6) {
-        pitch = std::asin(std::min(0.05 / R, 1.0)) - std::atan2(B, A);
+      while (alpha - alpha_cont_ > kPi) {
+        alpha -= 2.0 * kPi;
       }
-      pitch_angle_ = std::max(-kPitchLimit, std::min(kPitchLimit, pitch));
+      while (alpha - alpha_cont_ < -kPi) {
+        alpha += 2.0 * kPi;
+      }
+      alpha_cont_ = alpha;
+
+      double q_small = 0.7 * alpha;
+      q_small = std::max(
+        -kSmallYawLimit, std::min(kSmallYawLimit, q_small));
+
+      double q_main = 0.0;
+      double q_pitch = 0.0;
+      solveGimbal(p_base, alpha, q_small, q_main, q_pitch);
+
+      while (q_main - main_angle_ > kPi) {
+        q_main -= 2.0 * kPi;
+      }
+      while (q_main - main_angle_ < -kPi) {
+        q_main += 2.0 * kPi;
+      }
+      main_angle_ = q_main;
+      small_yaw_angle_ = q_small;
+      pitch_angle_ = q_pitch;
+
+      RCLCPP_INFO_THROTTLE(
+        get_logger(), *get_clock(), 1000,
+        "追踪目标 base=(%.2f, %.2f, %.2f), main=%.3f, small_yaw=%.3f, pitch=%.3f",
+        p_base.x(), p_base.y(), p_base.z(),
+        main_angle_, small_yaw_angle_, pitch_angle_);
     } catch (const tf2::TransformException & ex) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 3000,
@@ -69,8 +92,36 @@ void GimbalTracker::updateGimbal()
   sensor_msgs::msg::JointState state;
   state.header.stamp = now();
   state.name = {"main_gimbal_joint", "small_yaw_joint", "small_pitch_joint"};
-  state.position = {main_angle_, 0.0, pitch_angle_};
+  state.position = {main_angle_, small_yaw_angle_, pitch_angle_};
   joint_publisher_->publish(state);
+}
+
+void GimbalTracker::solveGimbal(
+  const Eigen::Vector3d & p_base,
+  double alpha,
+  double q_small,
+  double & q_main,
+  double & q_pitch)
+{
+  const double r = std::hypot(p_base.x(), p_base.y());
+
+  const double ratio = std::max(
+    -1.0, std::min(1.0, 0.5 * std::sin(q_small) / r));
+  const double total_yaw = alpha + std::asin(ratio);
+
+  q_main = total_yaw - q_small;
+
+  const double X = r * std::cos(alpha - total_yaw)
+                   - (0.5 * std::cos(q_small) - 0.1);
+  const double Z = p_base.z() - 0.1;
+  const double R = std::hypot(X, Z);
+
+  double pitch = 0.0;
+  if (R > 1e-6) {
+    pitch = std::asin(std::min(0.05 / R, 1.0)) - std::atan2(Z, X);
+  }
+
+  q_pitch = std::max(-kPitchLimit, std::min(kPitchLimit, pitch));
 }
 
 }

@@ -20,6 +20,11 @@ public:
 private:
   void targetCallback(const geometry_msgs::msg::PointStamped::SharedPtr msg);
   void updateGimbal();
+  void solveGimbal(const Eigen::Vector3d & p_base,
+                    double alpha,
+                    double q_small,
+                    double & q_main,
+                    double & q_pitch);
 
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr target_subscription_;
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr joint_publisher_;
@@ -32,6 +37,8 @@ private:
   double main_angle_ = 0.0;
   double pitch_angle_ = 0.0;
   bool has_target_ = false;
+  double small_yaw_angle_ = 0.0;
+  double alpha_cont_ = 0.0;
 };
 
 }

@@ -25,6 +25,8 @@ target_link_libraries(armor_localizer Eigen3::Eigen)
 ament_auto_add_executable(gimbal_tracker src/gimbal_tracker.cpp)
 target_link_libraries(gimbal_tracker Eigen3::Eigen)
 
+set(AMENT_CMAKE_SYMLINK_INSTALL ON)
+
 ament_auto_package(
   USE_SCOPED_HEADER_INSTALL_DIR
   INSTALL_TO_SHARE urdf config launch rviz
