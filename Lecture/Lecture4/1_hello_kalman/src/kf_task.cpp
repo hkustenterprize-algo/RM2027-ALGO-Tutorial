@@ -52,6 +52,7 @@ public:
         // 构造 3x6 观测矩阵 H_：只能测到前 3 维位置 [x, y, z]，测不到后 3 维速度
         // 提示：H_ = [I_3, 0_3]，可以用 H_.block<3, 3>(0, 0) 取出左上角 3x3 子块
         H_.setZero();
+        H_.block<3,3>(0,0)=Matrix3d::Identity();
         // TODO: 将 H_ 左上角 3x3 设为单位阵 Matrix3d::Identity()
     }
 
@@ -64,8 +65,9 @@ public:
         Matrix6d F = Matrix6d::Identity();  // 先构造 6x6 单位阵
         // TODO: 填写 F(0, 3), F(1, 4), F(2, 5) 为 dt
         // TODO: 更新 x_ 和 P_（注意转置用 F.transpose()）
-        (void)dt;
-        (void)F;
+        F(0,3)=dt;F(1,4)=dt;F(2,5)=dt;
+        x_=F*x_;
+        P_=F*P_*F.transpose()+Q_*dt;
     }
 
     // ==================== Task 03 ====================
@@ -78,8 +80,11 @@ public:
     //   6) 计算并返回 NIS：   nis = y^T * S.inverse() * y
     double update(const Vector3d &z) {
         // TODO: 按上面 6 行公式补全更新步
-        (void)z;
-        return 0.0;
+        auto y=z-H_*x_;
+        auto S=H_*P_*H_.transpose+R_;
+        .
+        01
+14          return 0.0;
     }
 
     // ==================== Task 04 ====================
