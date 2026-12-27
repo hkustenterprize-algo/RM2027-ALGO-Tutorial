@@ -47,13 +47,16 @@ namespace RM2027
 
     broadcaster_->sendTransform(transform);
 
-    sensor_msgs::msg::JointState state;
-    state.header.stamp = stamp;
-    state.name = {"main_gimbal_joint", "small_yaw_joint", "small_pitch_joint"};
-    state.position = {0.5 * t, 0.35 * std::sin(1.5 * t), 0.25 * std::sin(2.0 * t)};
-    publisher_->publish(state);
-  }
-}    
+    if(publish_joint_states_)
+    {
+      sensor_msgs::msg::JointState state;
+      state.header.stamp = stamp;
+      state.name = {"main_gimbal_joint", "small_yaw_joint", "small_pitch_joint"};
+      state.position = {0.5 * t, 0.35 * std::sin(1.5 * t), 0.25 * std::sin(2.0 * t)};
+      publisher_->publish(state);
+    }
+  }    
+}
 
 int main(int argc, char ** argv)
 {

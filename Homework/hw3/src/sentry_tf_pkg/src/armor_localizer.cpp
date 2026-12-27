@@ -101,7 +101,7 @@ void ArmorLocalizer::cacheJointState(const sensor_msgs ::msg::JointState::Shared
   sample.q_pitch = q_pitch_;
   joint_history_.push_back(sample);
 
-  while (joint_history_.size() > 40) {
+  while (joint_history_.size() > 50) {
     joint_history_.pop_front();
   }
 }
