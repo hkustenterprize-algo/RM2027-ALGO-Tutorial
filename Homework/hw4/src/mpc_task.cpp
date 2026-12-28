@@ -10,6 +10,8 @@
 
 #include "simple_mpc.hpp"
 
+#define db double
+
 int main(int argc, char** argv) {
   // 注意：默认参数是故意没调好的“短视”配置（N=4），直接跑会刹车太晚冲过停车线！
   // 请在完成 Task 03 后，通过命令行参数（或修改这里）自己动手把参数调到 [PASS]。
@@ -55,7 +57,16 @@ int main(int argc, char** argv) {
     double u0 = 0.0;
     (void)solver;
     // TODO: 在此填写你的实现
-
+    std::vector<Eigen::Vector2d> x_ref;
+    for(int j=0;j<cfg.N;j++)
+    { 
+      db t_future=(k+j+1)*cfg.dt;
+      db p_ref_j=std::min(p_target,v_cruise*t_future);
+      db v_ref_j=(t_future<1.75)?v_cruise:0.0;
+      x_ref.push_back(Eigen::Vector2d(p_ref_j,v_ref_j));
+    } 
+    auto u_seq=solver.solve(x_cur,x_ref,u_prev);
+    u0=std::clamp(u_seq(0),-cfg.a_max,cfg.a_max);
     ofs << std::fixed << std::setprecision(4)
         << t << "," << x_cur(0) << "," << x_cur(1) << "," << u0 << "," << p_ref_now << "\n";
 

@@ -5,6 +5,7 @@
 #include <iostream>
 #include <random>
 #include <Eigen/Dense>
+#define db double
 
 using Vec5 = Eigen::Matrix<double, 5, 1>;
 using Mat5 = Eigen::Matrix<double, 5, 5>;
@@ -18,8 +19,11 @@ using Mat5 = Eigen::Matrix<double, 5, 5>;
 //   x_next(4) = omega
 Vec5 predictState(const Vec5& x, double dt) {
   Vec5 x_next = x;
-  (void)dt;
   // TODO: 在此填写你的实现
+  db v=x(2); db th=x(3); db w=x(4);
+  x_next(0)=x(0)+v*std::cos(th)*dt;
+  x_next(1)=x(1)+v*std::sin(th)*dt;
+  x_next(3)=th+w*dt;
   return x_next;
 }
 
@@ -28,9 +32,13 @@ Vec5 predictState(const Vec5& x, double dt) {
 //   F(0, 2), F(0, 3), F(1, 2), F(1, 3), F(3, 4)
 Mat5 computeJacobianF(const Vec5& x, double dt) {
   Mat5 F = Mat5::Identity();
-  (void)x;
-  (void)dt;
   // TODO: 在此填写你的实现
+  db v=x(2); db th=x(3);db w=x(4);
+  F(0,2)=std::cos(th)*dt;
+  F(0,3)=-v*std::sin(th)*dt;
+  F(1,2)=std::sin(th)*dt;
+  F(1,3)=v*std::cos(th)*dt;
+  F(3,4)=dt;
   return F;
 }
 
