@@ -14,6 +14,7 @@ def generate_launch_description():
     params_path = os.path.join(pkg_share, 'config', 'params.yaml')
     rviz_path = os.path.join(pkg_share, 'rviz', 'sentry_tf.rviz')
 
+    #声明一下rviz参数
     rviz_arg = DeclareLaunchArgument(
         'rviz',
         default_value='true',
