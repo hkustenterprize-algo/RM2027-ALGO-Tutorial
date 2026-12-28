@@ -6,8 +6,7 @@ Nav2 导航栈：填写内层 launch 文件、参数文件，并用 RViz2 给机
 
 包名是 `nav_hw2_navigation`。地图使用与 nav_hw1 相同的 Logo 源文件，但按 2 倍物理尺寸
 重新生成为 600 × 600 像素（0.05 m/cell，30 m × 30 m），没有使用符号链接。
-这样 R 标志里原本过窄的开口足够让机器人通过。地图生成脚本在
-`../nav_hw2_map_generation/`。
+这样 R 标志里原本过窄的开口足够让机器人通过。
 
 仿真、RViz2 配置、外层 launch 文件和构建文件已经完成；内层 launch 文件和
 `config/nav_hw2.yaml` 中与 Nav2 相关的部分由学生补全。
@@ -62,23 +61,25 @@ Nav2 需要的 `map -> odom -> base_link` TF 树、`/scan`、`/odom` 和先验�
 
 ## 依赖安装与构建
 
-在 ROS 2 Jazzy 下测试。包内 `package.xml` 已经声明了 Nav2 的各个 server、Theta*
-planner、RPP controller、behavior 插件、RViz2 和 Nav2 RViz 插件等依赖，因此可以
-用 `rosdep` 一次安装：
+在 ROS 2 Jazzy 下测试。可以直接用 `apt` 一行安装全部 Nav2 依赖（国内网络推荐，避免 `rosdep` 超时）：
+
+```bash
+sudo apt update && sudo apt install -y ros-jazzy-navigation2 ros-jazzy-nav2-bringup
+```
+
+然后创建工作区、软链接本作业包并构建（把下面路径替换为你本地的 `Homework/nav_hw2` 路径）：
 
 ```bash
 mkdir -p ~/ros2_ws/src
-ln -s /absolute/path/to/nav_hw2 ~/ros2_ws/src/nav_hw2_navigation
+ln -s ~/tuto/Homework/nav_hw2 ~/ros2_ws/src/nav_hw2_navigation
 
 cd ~/ros2_ws
 source /opt/ros/jazzy/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
+# 若未通过上面的 apt 安装，也可用 rosdep 自动安装 package.xml 中的依赖：
+# rosdep install --from-paths src --ignore-src -r -y
 colcon build --packages-select nav_hw2_navigation --symlink-install
 source install/setup.bash
 ```
-
-如果系统还没有初始化 `rosdep`，先按 ROS 2 官方文档执行 `sudo rosdep init` 和
-`rosdep update`。
 
 ## 需要完成的作业
 
@@ -98,7 +99,7 @@ source install/setup.bash
 4. **Nav2 BT Navigator**：`nav2_bt_navigator/bt_navigator`。请给
    `default_nav_to_pose_bt_xml` 参数指定 Nav2 自带的默认行为树：
    `nav2_bt_navigator/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml`
-   （也写作 `nav_to_pose_with_replanning_and_recovery.xml`）。需要自己构造这个
+   （注意 ROS 2 Jazzy 中的准确文件名是 `navigate_..._w_...`，请勿拼错）。需要自己构造这个
    文件路径并传给参数。
 5. **Nav2 Behavior Server**：`nav2_behaviors/behavior_server`。
 6. **RViz2**：已经写好，使用 `rviz/nav_hw2.rviz`。可以在启动时用
@@ -116,8 +117,7 @@ Controller Server 可以作为其他 Nav2 节点的示例。请补全：
   读取仿真器的先验地图（原始占据地图），例如设置
   `map_topic: /simulation/prior_map` 和
   `map_subscribe_transient_local: true`，再添加 `InflationLayer`。参数和仿真
-  保持一致（`resolution: 0.05`、`origin_x: -15.0`、`origin_y: -1.0`、
-  `robot_radius: 0.20`，膨胀半径可设为 `1.0`）。
+  保持一致（`resolution: 0.05`、`robot_radius: 0.20`，膨胀半径可设为 `1.0`；地图原点与尺寸由 `StaticLayer` 订阅 `/simulation/prior_map` 自动对齐）。
 - **`planner_server`**：配置 Theta* planner 插件：
 
   ```yaml
