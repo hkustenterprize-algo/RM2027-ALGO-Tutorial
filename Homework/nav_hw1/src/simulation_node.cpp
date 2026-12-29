@@ -487,6 +487,7 @@ private:
 
     ++scans_since_accumulated_;
     if (scans_since_accumulated_ >= accumulation_scans_) {
+      onOdometryTimer();
       publishAccumulatedScan(stamp, motion.pose);
       accumulated_world_points_.clear();
       scans_since_accumulated_ = 0;

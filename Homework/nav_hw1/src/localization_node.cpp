@@ -2,6 +2,7 @@
 #include <cmath>
 #include <memory>
 #include <pcl/impl/point_types.hpp>
+#include <rclcpp/logging.hpp>
 #include <stdexcept>
 #include <string>
 #include <tf2/exceptions.hpp>
@@ -142,7 +143,9 @@ public:
     tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
     tf_timer_ = create_wall_timer(std::chrono::milliseconds(100), [this]() {
-      publishTransform(now(), map_frame_, odom_frame_, last_map_to_odom_);
+      auto tolerance = rclcpp::Duration::from_seconds(0.2);
+      publishTransform(now() + tolerance, map_frame_, odom_frame_,
+                       last_map_to_odom_);
     });
 
     pointcloud_subscription_ =
@@ -182,6 +185,7 @@ private:
     tf_msg.transform.translation.y = T.translation().y();
     tf_msg.transform.translation.z = T.translation().z();
     Eigen::Quaterniond q(T.linear());
+    q.normalize();
     tf_msg.transform.rotation = tf2::toMsg(q);
     tf_broadcaster_->sendTransform(tf_msg);
   }
@@ -215,17 +219,10 @@ private:
 
       if (result.converged) {
         last_map_to_odom_ = result.T_target_source * T_odom_base.inverse();
-        publishTransform(msg->header.stamp, map_frame_, odom_frame_,
-                         last_map_to_odom_);
         have_map_to_odom_ = true;
         current_pose_ = result.T_target_source;
-      } else {
-        publishTransform(msg->header.stamp, map_frame_, odom_frame_,
-                         last_map_to_odom_);
       }
     } catch (const tf2::TransformException &e) {
-      publishTransform(msg->header.stamp, map_frame_, odom_frame_,
-                       last_map_to_odom_);
     }
     // ============================================================================
     // TODO(学生) 任务 3：用静态地图做 GICP 定位并发布 TF。
@@ -291,13 +288,7 @@ private:
     //    并用 TransformBroadcaster 发布 map -> odom。
     //    TF 查询失败时沿用上一次 map -> odom。
     //    不要每帧重置 current_pose_。
-    // ============================================================================
-
-    (void)msg;
-    RCLCPP_WARN_ONCE(
-        get_logger(),
-        "GICP localization is not implemented yet. Follow the TODO comments "
-        "in localization_node.cpp.");
+    // ==================================
   }
 
   std::string map_file_;
