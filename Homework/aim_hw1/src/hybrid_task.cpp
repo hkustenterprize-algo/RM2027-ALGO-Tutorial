@@ -200,15 +200,10 @@ int main(int argc, char** argv)
         static_cast<int>(cap.get(cv::CAP_PROP_FRAME_HEIGHT)));
     const double fps = std::max(15.0, cap.get(cv::CAP_PROP_FPS));
 
-    // ------------------------------------------------------------------------
-    // TODO(student) Task 01：用 K, D 和 frame_size 预计算高速去畸变映射表 map1, map2
-    //
-    // 提示：
-    //   cv::initUndistortRectifyMap(K, D, cv::Mat(), K, frame_size, CV_16SC2, map1, map2);
-    // ------------------------------------------------------------------------
-    cv::Mat map1, map2;
-    bool undistort_ready = false;
-    // 在此调用 cv::initUndistortRectifyMap 并将 undistort_ready 设为 true...
+    // （Bonus 进阶提速：如需用查表去畸变，可在此处循环外预计算 map1/map2：
+    //   cv::Mat map1, map2;
+    //   cv::initUndistortRectifyMap(K, D, cv::Mat(), K, frame_size, CV_16SC2, map1, map2); ）
+    bool undistort_ok = false;
 
     YoloDetector detector(model_path, 0.75f, 0.45f, "CPU");
 
@@ -226,10 +221,21 @@ int main(int argc, char** argv)
     cv::Mat raw, undist;
     while (cap.read(raw) && frame_cnt < max_frames) {
         ++frame_cnt;
-        if (undistort_ready) {
-            cv::remap(raw, undist, map1, map2, cv::INTER_LINEAR);
-        } else {
-            undist = raw.clone();
+        // --------------------------------------------------------------------
+        // TODO(student) Task 01：对当前帧 raw 做去畸变，结果写入 undist
+        //
+        // 基础实现（推荐，直接调用 OpenCV 接口 1 行搞定）：
+        //   cv::undistort(raw, undist, K, D);
+        //
+        // Bonus 进阶提速（避免每帧重复算映射表）：
+        //   在 while 外预计算 map1/map2，此处改为 cv::remap(raw, undist, map1, map2, cv::INTER_LINEAR);
+        // --------------------------------------------------------------------
+        undist = raw.clone();
+        // 在此调用 cv::undistort(raw, undist, K, D); ...
+
+        if (frame_cnt == 1) {
+            double diff_mean = cv::mean(cv::abs(raw - undist))[0];
+            undistort_ok = (diff_mean > 2.0);
         }
 
         auto detections = detector.detect(undist);
@@ -261,13 +267,13 @@ int main(int argc, char** argv)
 
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "\n========== Part 2 自动验收（前 " << frame_cnt << " 帧） ==========\n"
-              << "  [" << (undistort_ready ? "PASS" : "FAIL") << "] 预计算去畸变映射表并启用 remap\n"
+              << "  [" << (undistort_ok ? "PASS" : "FAIL") << "] 图像去畸变已生效 (cv::undistort 或 Bonus remap)\n"
               << "  [" << (total_yolo > 100 ? "PASS" : "FAIL") << "] YOLO 累计检出装甲板：" << total_yolo << " 次\n"
               << "  [" << (refine_rate >= 70.0 ? "PASS" : "FAIL") << "] 传统 ROI 精修成功率："
               << refine_rate << "% (" << total_refined << "/" << total_yolo << ", 要求 >= 70%)\n"
               << "  [" << (mean_shift > 0.3 && mean_shift < 12.0 ? "PASS" : "FAIL")
               << "] 平均角点精修偏移：" << mean_shift << " px (合理区间 0.3 ~ 12.0 px)\n";
 
-    return (undistort_ready && total_yolo > 100 && refine_rate >= 70.0 &&
+    return (undistort_ok && total_yolo > 100 && refine_rate >= 70.0 &&
             mean_shift > 0.3 && mean_shift < 12.0) ? 0 : 1;
 }

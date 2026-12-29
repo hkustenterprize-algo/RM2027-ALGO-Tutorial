@@ -1,12 +1,12 @@
 // ============================================================================
-// Aim T1 课后作业 Part 1：离线棋盘格标定与高速去畸变
+// Aim T1 课后作业 Part 1：离线棋盘格标定与去畸变
 //
 // 目标：
 //   读取 assets/calib_imgs/ 下 10 张带明显桶形畸变的 9x7 棋盘格照片
 //   （8x6 个内角点，每格物理边长 25 mm），依次完成 Task 01 ~ Task 03：
 //     - Task 01：检测每张图的 8x6 棋盘格内角点并做亚像素精修
 //     - Task 02：调用 cv::calibrateCamera 反解相机内参 K 与畸变系数 D
-//     - Task 03：用 initUndistortRectifyMap + remap 对原图高速去畸变，
+//     - Task 03：调用 cv::undistort 对原图去畸变（Bonus 可选 initUndistortRectifyMap + remap），
 //                生成左右拼接对比图 output/undistort_compare.png
 //
 // 编译与运行（在 Homework/aim_hw1/ 目录下）：
@@ -101,16 +101,17 @@ int main(int argc, char** argv)
     std::cout << "  D = " << D << "\n";
 
     // ------------------------------------------------------------------------
-    // TODO(student) Task 03：预计算去畸变映射表并对 sample_distorted 做高速去畸变
+    // TODO(student) Task 03：使用标定得到的 K, D 对 sample_distorted 做去畸变
     //
-    // 提示：
-    //   1) 调用 cv::initUndistortRectifyMap(K, D, cv::Mat(), K, image_size, CV_16SC2, map1, map2);
-    //   2) 调用 cv::remap(sample_distorted, undistorted, map1, map2, cv::INTER_LINEAR);
-    //   （相比每帧调用 cv::undistort，预计算 map1/map2 后每帧只需查表 remap，速度大幅提升！）
+    // 基础实现（推荐，直接调用 OpenCV 接口 1 行搞定）：
+    //   cv::undistort(sample_distorted, undistorted, K, D);
+    //
+    // Bonus 进阶（视频流高频去畸变提速写法）：
+    //   先用 cv::initUndistortRectifyMap(K, D, cv::Mat(), K, image_size, CV_16SC2, map1, map2)
+    //   预计算映射表，再用 cv::remap(sample_distorted, undistorted, map1, map2, cv::INTER_LINEAR)。
     // ------------------------------------------------------------------------
-    cv::Mat map1, map2;
     cv::Mat undistorted = sample_distorted.clone();
-    // 在此调用 cv::initUndistortRectifyMap 与 cv::remap 更新 undistorted...
+    // 在此调用 cv::undistort(sample_distorted, undistorted, K, D); 更新 undistorted...
 
     // 拼出「左：原图（明显桶形弯曲） | 右：去畸变后（棋盘格边缘笔直）」对比图并保存
     cv::Mat left_vis = sample_distorted.clone();
@@ -121,7 +122,7 @@ int main(int argc, char** argv)
     cv::line(right_vis, {0, 120}, {image_size.width, 120}, {60, 60, 230}, 1);
     cv::line(right_vis, {0, 480}, {image_size.width, 480}, {60, 60, 230}, 1);
     cv::putText(left_vis,  "Distorted (Original)", {20, 36}, cv::FONT_HERSHEY_SIMPLEX, 0.9, {0, 220, 255}, 2);
-    cv::putText(right_vis, "Undistorted (remap)",  {20, 36}, cv::FONT_HERSHEY_SIMPLEX, 0.9, {80, 255, 120}, 2);
+    cv::putText(right_vis, "Undistorted",          {20, 36}, cv::FONT_HERSHEY_SIMPLEX, 0.9, {80, 255, 120}, 2);
 
     cv::Mat compare;
     cv::hconcat(left_vis, right_vis, compare);
@@ -145,7 +146,7 @@ int main(int argc, char** argv)
               << "  [" << (ok_rms  ? "PASS" : "FAIL") << "] RMS 重投影误差 < 0.5 px (" << rms << ")\n"
               << "  [" << (ok_k    ? "PASS" : "FAIL") << "] 焦距 fx/fy 误差在合理范围内 (" << fx << ", " << fy << ")\n"
               << "  [" << (ok_d    ? "PASS" : "FAIL") << "] 桶形畸变系数 k1 符号与量级正确 (" << k1 << ")\n"
-              << "  [" << (ok_map  ? "PASS" : "FAIL") << "] 去畸变 remap 生效 (像素均值变化=" << diff_mean << ")\n";
+              << "  [" << (ok_map  ? "PASS" : "FAIL") << "] 图像去畸变已生效 (像素均值变化=" << diff_mean << ")\n";
 
     if (show_gui) {
         cv::imshow("Aim HW1 Part 1 - Distorted vs Undistorted (press any key)", compare);
