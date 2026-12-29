@@ -7,7 +7,7 @@
 
 包名是 `nav_hw1_localization`。作业需要你在 `src/localization_node.cpp` 中完成地图加载、GICP、TF 查询和 `map -> odom` 修正。
 
-> **作业速查**：需要查阅 `PointCloud2`、`tf2` 广播/查询、`nav_msgs/msg/Odometry`、`sensor_msgs/msg/Imu` 与 `Livox CustomMsg` 的完整字段与 C++ 收发模板，请直接看 [L6 速查手册：导航 ROS 2 常用消息与接口](https://ojpdd9jtok6u.jp.larksuite.com/wiki/X6PWwZAtBiQQkpkaAfbjVwygphd)。
+> **作业速查**：需要查阅 `PointCloud2`、`tf2` 广播/查询、`nav_msgs/msg/Odometry`、`sensor_msgs/msg/Imu` 与 `Livox CustomMsg` 的完整字段与 C++ 收发模板，请直接看 [Nav T1 速查手册：导航 ROS 2 常用消息与接口](https://ojpdd9jtok6u.jp.larksuite.com/wiki/BqNBwgtiUizp22k8T8WjpjVGpGc)。
 
 ## 目录结构
 

@@ -61,8 +61,8 @@ Calibration loadCalibration(const std::string & path)
 
 int main(int argc, char ** argv)
 {
-    std::string model_path = "../2_hello_detector/assets/yolov5.xml";
-    std::string video_path = "../2_hello_detector/assets/video.avi";
+    std::string model_path = "../../Aim_L1/2_hello_detector/assets/yolov5.xml";
+    std::string video_path = "../../Aim_L1/2_hello_detector/assets/video.avi";
     std::string config_path = "config/calibration.yaml";
     if (argc >= 2) { video_path = argv[1]; }
 
