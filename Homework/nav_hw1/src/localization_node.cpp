@@ -200,10 +200,10 @@ private:
     auto source_cloud = pclToSmallGicp(scan_pcl);
     source_cloud = small_gicp::voxelgrid_sampling_omp(*source_cloud,
                                                       source_voxel_size_, 4);
-    // auto source_tree =
-    //     std::make_shared<small_gicp::KdTree<small_gicp::PointCloud>>(
-    //         source_cloud);
-    small_gicp::estimate_covariances_omp(*source_cloud, 20, 4);
+    auto source_tree =
+        std::make_shared<small_gicp::KdTree<small_gicp::PointCloud>>(
+            source_cloud);
+    small_gicp::estimate_covariances_omp(*source_cloud, *source_tree, 20, 4);
     try {
       auto tf = tf_buffer_->lookupTransform(
           odom_frame_, base_frame_, msg->header.stamp,
