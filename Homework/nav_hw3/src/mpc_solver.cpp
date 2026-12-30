@@ -10,22 +10,17 @@
 #include <cstddef>
 #include <vector>
 
-namespace nav_hw3_mpc_controller
-{
+namespace nav_hw3_mpc_controller {
 
-namespace
-{
+namespace {
 
 using Triplet = Eigen::Triplet<double>;
 
 // 把 Eigen 稀疏矩阵复制成 OSQP 使用的 CSC 格式。返回的 CSC 对象只借用
 // 传入的向量，因此这些向量必须比它存活更久。
-csc toCsc(
-  const Eigen::SparseMatrix<double> & matrix,
-  std::vector<c_int> & column_pointers,
-  std::vector<c_int> & row_indices,
-  std::vector<c_float> & values)
-{
+csc toCsc(const Eigen::SparseMatrix<double> &matrix,
+          std::vector<c_int> &column_pointers, std::vector<c_int> &row_indices,
+          std::vector<c_float> &values) {
   const int rows = static_cast<int>(matrix.rows());
   const int cols = static_cast<int>(matrix.cols());
   const int nonzeros = static_cast<int>(matrix.nonZeros());
@@ -36,13 +31,13 @@ csc toCsc(
 
   for (int col = 0; col <= cols; ++col) {
     column_pointers[static_cast<size_t>(col)] =
-      static_cast<c_int>(matrix.outerIndexPtr()[col]);
+        static_cast<c_int>(matrix.outerIndexPtr()[col]);
   }
   for (int index = 0; index < nonzeros; ++index) {
     row_indices[static_cast<size_t>(index)] =
-      static_cast<c_int>(matrix.innerIndexPtr()[index]);
+        static_cast<c_int>(matrix.innerIndexPtr()[index]);
     values[static_cast<size_t>(index)] =
-      static_cast<c_float>(matrix.valuePtr()[index]);
+        static_cast<c_float>(matrix.valuePtr()[index]);
   }
 
   csc matrix_csc;
@@ -52,21 +47,17 @@ csc toCsc(
   matrix_csc.p = column_pointers.data();
   matrix_csc.i = row_indices.data();
   matrix_csc.x = values.data();
-  matrix_csc.nz = -1;  // -1 表示 CSC 矩阵，而不是三元组矩阵。
+  matrix_csc.nz = -1; // -1 表示 CSC 矩阵，而不是三元组矩阵。
   return matrix_csc;
 }
 
-}  // 匿名命名空间
+} // namespace
 
-MpcSolver::MpcSolver(const MpcConfig & config)
-: config_(config)
-{
-}
+MpcSolver::MpcSolver(const MpcConfig &config) : config_(config) {}
 
 void MpcSolver::computeDynamics(
-  Eigen::Matrix<double, kStateDim, kStateDim> & A,
-  Eigen::Matrix<double, kStateDim, kControlDim> & B) const
-{
+    Eigen::Matrix<double, kStateDim, kStateDim> &A,
+    Eigen::Matrix<double, kStateDim, kControlDim> &B) const {
   // ==========================================================================
   // TODO(学生) 任务 1：填写系统模型。
   //
@@ -88,23 +79,29 @@ void MpcSolver::computeDynamics(
   (void)config_;
   A.setIdentity();
   B.setZero();
+  A(0, 3) = config_.dt;
+  A(1, 4) = config_.dt;
+  A(2, 5) = config_.dt;
+
+  B(0, 0) = 0.5 * config_.dt * config_.dt;
+  B(1, 1) = 0.5 * config_.dt * config_.dt;
+  B(2, 2) = 0.5 * config_.dt * config_.dt;
+  B(3, 0) = config_.dt;
+  B(4, 1) = config_.dt;
+  B(5, 2) = config_.dt;
 }
 
-bool MpcSolver::solve(
-  const StateVector & current_state,
-  const std::vector<StateVector> & reference_states,
-  const std::vector<ControlVector> & reference_controls,
-  Eigen::Vector3d & command_world,
-  double & solve_time)
-{
+bool MpcSolver::solve(const StateVector &current_state,
+                      const std::vector<StateVector> &reference_states,
+                      const std::vector<ControlVector> &reference_controls,
+                      Eigen::Vector3d &command_world, double &solve_time) {
   solve_time = 0.0;
   const int horizon = config_.horizon;
   if (horizon < 1) {
     return false;
   }
   if (static_cast<int>(reference_states.size()) < horizon + 1 ||
-    static_cast<int>(reference_controls.size()) < horizon)
-  {
+      static_cast<int>(reference_controls.size()) < horizon) {
     return false;
   }
 
@@ -119,21 +116,24 @@ bool MpcSolver::solve(
   const int control_offset = kStateDim * (horizon + 1);
   const int num_variables = control_offset + kControlDim * horizon;
   const int num_constraints =
-    kStateDim + kStateDim * horizon + 3 * horizon + kControlDim * horizon;
+      kStateDim + kStateDim * horizon + 3 * horizon + kControlDim * horizon;
 
-  auto xIndex = [&](int k, int i) {return state_offset + k * kStateDim + i;};
-  auto uIndex = [&](int k, int i) {return control_offset + k * kControlDim + i;};
+  auto xIndex = [&](int k, int i) { return state_offset + k * kStateDim + i; };
+  auto uIndex = [&](int k, int i) {
+    return control_offset + k * kControlDim + i;
+  };
 
-  const double Q_diag[kStateDim] = {
-    config_.q_x, config_.q_y, config_.q_theta,
-    config_.q_vx, config_.q_vy, config_.q_omega};
-  const double R_diag[kControlDim] = {
-    config_.r_ax, config_.r_ay, config_.r_alpha};
+  const double Q_diag[kStateDim] = {config_.q_x,     config_.q_y,
+                                    config_.q_theta, config_.q_vx,
+                                    config_.q_vy,    config_.q_omega};
+  const double R_diag[kControlDim] = {config_.r_ax, config_.r_ay,
+                                      config_.r_alpha};
 
   // 由于 Q 和 R 都是对角矩阵，P 也是对角矩阵。OSQP 只需要 P 的上三角部分。
   std::vector<Triplet> p_triplets;
   p_triplets.reserve(static_cast<size_t>(num_variables));
-  std::vector<double> q = std::vector<double>(static_cast<size_t>(num_variables), 0.0);
+  std::vector<double> q =
+      std::vector<double>(static_cast<size_t>(num_variables), 0.0);
 
   for (int k = 0; k <= horizon; ++k) {
     for (int i = 0; i < kStateDim; ++i) {
@@ -146,7 +146,8 @@ bool MpcSolver::solve(
     for (int i = 0; i < kControlDim; ++i) {
       const int index = uIndex(k, i);
       p_triplets.emplace_back(index, index, 2.0 * R_diag[i]);
-      q[static_cast<size_t>(index)] = -2.0 * R_diag[i] * reference_controls[k](i);
+      q[static_cast<size_t>(index)] =
+          -2.0 * R_diag[i] * reference_controls[k](i);
     }
   }
 
@@ -156,10 +157,12 @@ bool MpcSolver::solve(
 
   std::vector<Triplet> a_triplets;
   a_triplets.reserve(
-    static_cast<size_t>(kStateDim * (kStateDim + kControlDim + 1) * horizon +
-    4 * (3 * horizon) + 3 * horizon));
-  std::vector<double> lower = std::vector<double>(static_cast<size_t>(num_constraints), 0.0);
-  std::vector<double> upper = std::vector<double>(static_cast<size_t>(num_constraints), 0.0);
+      static_cast<size_t>(kStateDim * (kStateDim + kControlDim + 1) * horizon +
+                          4 * (3 * horizon) + 3 * horizon));
+  std::vector<double> lower =
+      std::vector<double>(static_cast<size_t>(num_constraints), 0.0);
+  std::vector<double> upper =
+      std::vector<double>(static_cast<size_t>(num_constraints), 0.0);
 
   int row = 0;
 
@@ -194,8 +197,8 @@ bool MpcSolver::solve(
   // X_1 ... X_N 的状态速度约束。X_0 已由初始状态约束固定，不需要重复约束。
   for (int k = 1; k <= horizon; ++k) {
     for (int i = 3; i < 6; ++i) {
-      const double limit = (i == 5) ? config_.max_angular_velocity :
-        config_.max_linear_velocity;
+      const double limit =
+          (i == 5) ? config_.max_angular_velocity : config_.max_linear_velocity;
       a_triplets.emplace_back(row, xIndex(k, i), 1.0);
       lower[static_cast<size_t>(row)] = -limit;
       upper[static_cast<size_t>(row)] = limit;
@@ -206,8 +209,8 @@ bool MpcSolver::solve(
   // U_0 ... U_{N-1} 的控制加速度约束。
   for (int k = 0; k < horizon; ++k) {
     for (int i = 0; i < kControlDim; ++i) {
-      const double limit = (i == 2) ? config_.max_angular_acceleration :
-        config_.max_linear_acceleration;
+      const double limit = (i == 2) ? config_.max_angular_acceleration
+                                    : config_.max_linear_acceleration;
       a_triplets.emplace_back(row, uIndex(k, i), 1.0);
       lower[static_cast<size_t>(row)] = -limit;
       upper[static_cast<size_t>(row)] = limit;
@@ -245,7 +248,7 @@ bool MpcSolver::solve(
   settings.eps_rel = 1e-4;
   settings.polish = 1;
 
-  OSQPWorkspace * workspace = nullptr;
+  OSQPWorkspace *workspace = nullptr;
   const c_int setup_status = osqp_setup(&workspace, &data, &settings);
   if (setup_status != 0 || workspace == nullptr) {
     return false;
@@ -258,11 +261,10 @@ bool MpcSolver::solve(
 
   bool success = false;
   if (solve_status == 0 && workspace->info != nullptr &&
-    (workspace->info->status_val == OSQP_SOLVED ||
-    workspace->info->status_val == OSQP_SOLVED_INACCURATE) &&
-    workspace->solution != nullptr && workspace->solution->x != nullptr)
-  {
-    const c_float * solution = workspace->solution->x;
+      (workspace->info->status_val == OSQP_SOLVED ||
+       workspace->info->status_val == OSQP_SOLVED_INACCURATE) &&
+      workspace->solution != nullptr && workspace->solution->x != nullptr) {
+    const c_float *solution = workspace->solution->x;
     command_world[0] = static_cast<double>(solution[xIndex(1, 3)]);
     command_world[1] = static_cast<double>(solution[xIndex(1, 4)]);
     command_world[2] = static_cast<double>(solution[xIndex(1, 5)]);
@@ -273,4 +275,4 @@ bool MpcSolver::solve(
   return success;
 }
 
-}  // 命名空间 nav_hw3_mpc_controller
+} // namespace nav_hw3_mpc_controller

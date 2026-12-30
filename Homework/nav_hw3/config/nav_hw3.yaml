@@ -77,6 +77,22 @@ controller_server:
     # ------------------------------------------------------------------
     FollowPath:
       plugin: nav_hw3_mpc_controller::MpcController
+      horizon: 20
+      dt: 0.1
+      desired_linear_vel: 0.6
+      max_linear_velocity: 0.9
+      max_angular_velocity: 1.5
+      max_linear_acceleration: 7.0
+      max_angular_acceleration: 7.0
+      q_x: 25.0
+      q_y: 25.0
+      q_theta: 1.0
+      q_vx: 1.0
+      q_vy: 1.0
+      q_omega: 0.1
+      r_ax: 0.05
+      r_ay: 0.05
+      r_alpha: 0.05
       # TODO(学生)：在这里添加 MPC 参数，例如：
       # horizon: ...
       # dt: ...

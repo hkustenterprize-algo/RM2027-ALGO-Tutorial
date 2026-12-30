@@ -1,25 +1,29 @@
 #include "nav_hw3_mpc_controller/nav_hw3_mpc_controller.hpp"
 
+#include <Eigen/Geometry>
+#include <Eigen/src/Core/Matrix.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <rclcpp/logger.hpp>
+#include <rclcpp/logging.hpp>
+#include <rclcpp/parameter_value.hpp>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "nav2_core/controller_exceptions.hpp"
 #include "nav2_util/node_utils.hpp"
+#include "nav_hw3_mpc_controller/mpc_solver.hpp"
+#include "nav_msgs/msg/path.hpp"
 
-namespace nav_hw3_mpc_controller
-{
+namespace nav_hw3_mpc_controller {
 
-namespace
-{
+namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-double normalizeAngle(double angle)
-{
+double normalizeAngle(double angle) {
   while (angle > kPi) {
     angle -= 2.0 * kPi;
   }
@@ -29,11 +33,10 @@ double normalizeAngle(double angle)
   return angle;
 }
 
-double yawFromQuaternion(const geometry_msgs::msg::Quaternion & quaternion)
-{
-  const double norm = std::sqrt(
-    quaternion.x * quaternion.x + quaternion.y * quaternion.y +
-    quaternion.z * quaternion.z + quaternion.w * quaternion.w);
+double yawFromQuaternion(const geometry_msgs::msg::Quaternion &quaternion) {
+  const double norm =
+      std::sqrt(quaternion.x * quaternion.x + quaternion.y * quaternion.y +
+                quaternion.z * quaternion.z + quaternion.w * quaternion.w);
   if (norm < 1e-9) {
     return 0.0;
   }
@@ -44,14 +47,12 @@ double yawFromQuaternion(const geometry_msgs::msg::Quaternion & quaternion)
   return std::atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z));
 }
 
-}  // 匿名命名空间
+} // namespace
 
 void MpcController::configure(
-  const rclcpp_lifecycle::LifecycleNode::WeakPtr & parent,
-  std::string name,
-  std::shared_ptr<tf2_ros::Buffer> tf,
-  std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros)
-{
+    const rclcpp_lifecycle::LifecycleNode::WeakPtr &parent, std::string name,
+    std::shared_ptr<tf2_ros::Buffer> tf,
+    std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros) {
   node_ = parent;
   tf_ = std::move(tf);
   costmap_ros_ = std::move(costmap_ros);
@@ -88,6 +89,58 @@ void MpcController::configure(
   // 轨迹跟踪效果调整。参数声明/读取完成后，下面的校验和 solver_ 构造会
   // 使用 config_。
   // ==========================================================================
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.horizon",
+                                               rclcpp::ParameterValue(20));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.dt",
+                                               rclcpp::ParameterValue(0.1));
+  nav2_util::declare_parameter_if_not_declared(
+      node, "FollowPath.desired_linear_vel", rclcpp::ParameterValue(0.6));
+  nav2_util::declare_parameter_if_not_declared(
+      node, "FollowPath.max_linear_velocity", rclcpp::ParameterValue(0.9));
+  nav2_util::declare_parameter_if_not_declared(
+      node, "FollowPath.max_angular_velocity", rclcpp::ParameterValue(1.5));
+  nav2_util::declare_parameter_if_not_declared(
+      node, "FollowPath.max_linear_acceleration", rclcpp::ParameterValue(1.5));
+  nav2_util::declare_parameter_if_not_declared(
+      node, "FollowPath.max_angular_acceleration", rclcpp::ParameterValue(3.0));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.q_x",
+                                               rclcpp::ParameterValue(25.0));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.q_y",
+                                               rclcpp::ParameterValue(25.0));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.q_theta",
+                                               rclcpp::ParameterValue(1.0));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.q_vx",
+                                               rclcpp::ParameterValue(1.0));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.q_vy",
+                                               rclcpp::ParameterValue(1.0));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.q_omega",
+                                               rclcpp::ParameterValue(0.1));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.r_ax",
+                                               rclcpp::ParameterValue(0.05));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.r_ay",
+                                               rclcpp::ParameterValue(0.05));
+  nav2_util::declare_parameter_if_not_declared(node, "FollowPath.r_alpha",
+                                               rclcpp::ParameterValue(0.05));
+
+  config_.horizon = node->get_parameter("FollowPath.horizon").as_int();
+  config_.dt = node->get_parameter("FollowPath.dt").as_double();
+  config_.max_linear_velocity =
+      node->get_parameter("FollowPath.max_linear_velocity").as_double();
+  config_.max_angular_velocity =
+      node->get_parameter("FollowPath.max_angular_velocity").as_double();
+  config_.max_linear_acceleration =
+      node->get_parameter("FollowPath.max_linear_acceleration").as_double();
+  config_.max_angular_acceleration =
+      node->get_parameter("FollowPath.max_angular_acceleration").as_double();
+  config_.q_x = node->get_parameter("FollowPath.q_x").as_double();
+  config_.q_y = node->get_parameter("FollowPath.q_y").as_double();
+  config_.q_theta = node->get_parameter("FollowPath.q_theta").as_double();
+  config_.q_vx = node->get_parameter("FollowPath.q_vx").as_double();
+  config_.q_vy = node->get_parameter("FollowPath.q_vy").as_double();
+  config_.q_omega = node->get_parameter("FollowPath.q_omega").as_double();
+  config_.r_ax = node->get_parameter("FollowPath.r_ax").as_double();
+  config_.r_ay = node->get_parameter("FollowPath.r_ay").as_double();
+  config_.r_alpha = node->get_parameter("FollowPath.r_alpha").as_double();
 
   if (config_.horizon < 1) {
     throw std::runtime_error("MPC horizon must be at least 1");
@@ -95,48 +148,44 @@ void MpcController::configure(
   if (config_.dt <= 0.0) {
     throw std::runtime_error("MPC dt must be positive");
   }
-  if (config_.max_linear_velocity <= 0.0 || config_.max_angular_velocity <= 0.0 ||
-    config_.max_linear_acceleration <= 0.0 || config_.max_angular_acceleration <= 0.0)
-  {
-    throw std::runtime_error("MPC velocity and acceleration limits must be positive");
+  if (config_.max_linear_velocity <= 0.0 ||
+      config_.max_angular_velocity <= 0.0 ||
+      config_.max_linear_acceleration <= 0.0 ||
+      config_.max_angular_acceleration <= 0.0) {
+    throw std::runtime_error(
+        "MPC velocity and acceleration limits must be positive");
   }
   if (config_.q_x < 0.0 || config_.q_y < 0.0 || config_.q_theta < 0.0 ||
-    config_.q_vx < 0.0 || config_.q_vy < 0.0 || config_.q_omega < 0.0 ||
-    config_.r_ax < 0.0 || config_.r_ay < 0.0 || config_.r_alpha < 0.0)
-  {
+      config_.q_vx < 0.0 || config_.q_vy < 0.0 || config_.q_omega < 0.0 ||
+      config_.r_ax < 0.0 || config_.r_ay < 0.0 || config_.r_alpha < 0.0) {
     throw std::runtime_error("MPC weights must be non-negative");
   }
 
   config_.desired_linear_vel =
-    std::clamp(config_.desired_linear_vel, 0.0, config_.max_linear_velocity);
+      std::clamp(config_.desired_linear_vel, 0.0, config_.max_linear_velocity);
   base_desired_linear_vel_ = config_.desired_linear_vel;
   solver_ = std::make_unique<MpcSolver>(config_);
 
   RCLCPP_INFO(
-    logger_,
-    "MPC controller '%s' configured: horizon=%d dt=%.2f desired_vel=%.2f "
-    "v_max=%.2f omega_max=%.2f a_max=%.2f alpha_max=%.2f",
-    plugin_name_.c_str(), config_.horizon, config_.dt, config_.desired_linear_vel,
-    config_.max_linear_velocity, config_.max_angular_velocity,
-    config_.max_linear_acceleration, config_.max_angular_acceleration);
+      logger_,
+      "MPC controller '%s' configured: horizon=%d dt=%.2f desired_vel=%.2f "
+      "v_max=%.2f omega_max=%.2f a_max=%.2f alpha_max=%.2f",
+      plugin_name_.c_str(), config_.horizon, config_.dt,
+      config_.desired_linear_vel, config_.max_linear_velocity,
+      config_.max_angular_velocity, config_.max_linear_acceleration,
+      config_.max_angular_acceleration);
 }
 
-void MpcController::cleanup()
-{
+void MpcController::cleanup() {
   solver_.reset();
   path_.poses.clear();
 }
 
-void MpcController::activate()
-{
-}
+void MpcController::activate() {}
 
-void MpcController::deactivate()
-{
-}
+void MpcController::deactivate() {}
 
-void MpcController::setPlan(const nav_msgs::msg::Path & path)
-{
+void MpcController::setPlan(const nav_msgs::msg::Path &path) {
   // ==========================================================================
   // TODO(学生) 任务 3：实现 Nav2 的 setPlan() 接口。
   //
@@ -144,14 +193,17 @@ void MpcController::setPlan(const nav_msgs::msg::Path & path)
   // computeVelocityCommands() 中反复使用。请保存 path 到 path_；路径为空时
   // 打印警告并清空旧路径。路径和机器人位姿都使用 map 坐标系。
   // ==========================================================================
-  (void)path;
+  if (path.poses.empty()) {
+    RCLCPP_WARN(node_.lock()->get_logger(), "Path is empty");
+    path_.poses.clear();
+  } else
+    path_ = path;
 }
 
 geometry_msgs::msg::TwistStamped MpcController::computeVelocityCommands(
-  const geometry_msgs::msg::PoseStamped & pose,
-  const geometry_msgs::msg::Twist & velocity,
-  nav2_core::GoalChecker * goal_checker)
-{
+    const geometry_msgs::msg::PoseStamped &pose,
+    const geometry_msgs::msg::Twist &velocity,
+    nav2_core::GoalChecker *goal_checker) {
   (void)goal_checker;
   // ==========================================================================
   // TODO(学生) 任务 4：实现 Nav2 的 computeVelocityCommands() 接口。
@@ -171,19 +223,55 @@ geometry_msgs::msg::TwistStamped MpcController::computeVelocityCommands(
   //      costmap_ros_->getBaseFrameID()，header.stamp 用 clock_->now()。
   // ==========================================================================
 
+  if (path_.poses.empty())
+    throw nav2_core::InvalidPath("invalid path");
+  if (solver_ == nullptr)
+    throw nav2_core::NoValidControl("no valid control solver");
   // 占位实现：先返回零速度，保证 controller_server 不会因为空实现崩溃。
   // 完成上面的步骤后删除下面的占位代码。
+
+  double yaw = yawFromQuaternion(pose.pose.orientation);
+
+  const double v_xW =
+      std::cos(yaw) * velocity.linear.x - std::sin(yaw) * velocity.linear.y;
+  const double v_yW =
+      std::sin(yaw) * velocity.linear.x + std::cos(yaw) * velocity.linear.y;
+  StateVector current_state;
+  current_state(0) = pose.pose.position.x;
+  current_state(1) = pose.pose.position.y;
+  current_state(2) = yaw;
+  current_state(3) = v_xW;
+  current_state(4) = v_yW;
+  current_state(5) = velocity.angular.z;
+
+  std::vector<StateVector> reference_states;
+  std::vector<ControlVector> reference_controls;
+  buildReference(path_, current_state, reference_states, reference_controls);
+  Eigen::Vector3d command_world;
+  double solve_time = 0.0;
+  solver_->solve(current_state, reference_states, reference_controls,
+                 command_world, solve_time);
+
+  const double v_xB =
+      std::cos(yaw) * command_world.x() + std::sin(yaw) * command_world.y();
+  const double v_yB =
+      -std::sin(yaw) * command_world.x() + std::cos(yaw) * command_world.y();
+
+  RCLCPP_INFO(node_.lock()->get_logger(),
+              "yaw: %f; vx: %f; vy: %f; cvx: %f, cvy: %f; omega: %f", yaw, v_xW,
+              v_yW, command_world.x(), command_world.y(), command_world.z());
+
   geometry_msgs::msg::TwistStamped command;
   command.header.stamp = clock_->now();
   command.header.frame_id = costmap_ros_->getBaseFrameID();
-  command.twist.linear.x = 0.0;
-  command.twist.linear.y = 0.0;
-  command.twist.angular.z = 0.0;
+  command.twist.linear.x = v_xB;
+  command.twist.linear.y = v_yB;
+  command.twist.angular.z = command_world.z();
   return command;
 }
 
-void MpcController::setSpeedLimit(const double & speed_limit, const bool & percentage)
-{
+void MpcController::setSpeedLimit(const double &speed_limit,
+                                  const bool &percentage) {
   // ==========================================================================
   // TODO(学生) 任务 5：实现 Nav2 的 setSpeedLimit() 接口。
   //
@@ -191,16 +279,20 @@ void MpcController::setSpeedLimit(const double & speed_limit, const bool & perce
   // 请更新 config_.desired_linear_vel，并在 solver_ 存在时同步给 solver_
   // （solver_->setConfig(config_)）。不要超过 config_.max_linear_velocity。
   // ==========================================================================
-  (void)speed_limit;
-  (void)percentage;
+  if (percentage)
+    config_.desired_linear_vel =
+        config_.max_linear_velocity * speed_limit / 100.0;
+  else
+    config_.desired_linear_vel =
+        std::min(config_.max_linear_velocity, speed_limit);
+
+  solver_->setConfig(config_);
 }
 
 bool MpcController::buildReference(
-  const nav_msgs::msg::Path & path,
-  const StateVector & current_state,
-  std::vector<StateVector> & reference_states,
-  std::vector<ControlVector> & reference_controls) const
-{
+    const nav_msgs::msg::Path &path, const StateVector &current_state,
+    std::vector<StateVector> &reference_states,
+    std::vector<ControlVector> &reference_controls) const {
   const int horizon = config_.horizon;
   reference_states.clear();
   reference_controls.clear();
@@ -213,7 +305,7 @@ bool MpcController::buildReference(
   // 但规划器路径中可能包含重复点。
   std::vector<Eigen::Vector2d> points;
   points.reserve(path.poses.size());
-  for (const auto & pose : path.poses) {
+  for (const auto &pose : path.poses) {
     const Eigen::Vector2d point(pose.pose.position.x, pose.pose.position.y);
     if (points.empty() || (point - points.back()).norm() > 1e-6) {
       points.push_back(point);
@@ -221,13 +313,15 @@ bool MpcController::buildReference(
   }
   if (points.size() < 2) {
     // 单点路径：保持当前位姿并停车。
-    const Eigen::Vector2d point = points.empty() ? Eigen::Vector2d::Zero() : points.front();
+    const Eigen::Vector2d point =
+        points.empty() ? Eigen::Vector2d::Zero() : points.front();
     for (int k = 0; k <= horizon; ++k) {
       StateVector reference = StateVector::Zero();
       reference << point.x(), point.y(), current_state(2), 0.0, 0.0, 0.0;
       reference_states.push_back(reference);
     }
-    reference_controls.assign(static_cast<size_t>(horizon), ControlVector::Zero());
+    reference_controls.assign(static_cast<size_t>(horizon),
+                              ControlVector::Zero());
     return true;
   }
 
@@ -269,42 +363,46 @@ bool MpcController::buildReference(
     double t = 0.0;
     if (segment_length_sq > 1e-12) {
       t = std::clamp(
-        (Eigen::Vector2d(robot_x, robot_y) - points[i]).dot(segment) / segment_length_sq,
-        0.0, 1.0);
+          (Eigen::Vector2d(robot_x, robot_y) - points[i]).dot(segment) /
+              segment_length_sq,
+          0.0, 1.0);
     }
     const Eigen::Vector2d projection = points[i] + t * segment;
     const double distance_sq =
-      (projection - Eigen::Vector2d(robot_x, robot_y)).squaredNorm();
+        (projection - Eigen::Vector2d(robot_x, robot_y)).squaredNorm();
     if (distance_sq < best_distance_sq) {
       best_distance_sq = distance_sq;
-      start_arc_length = arc_length[i] + t * (arc_length[i + 1] - arc_length[i]);
+      start_arc_length =
+          arc_length[i] + t * (arc_length[i + 1] - arc_length[i]);
     }
   }
 
   const double total_length = arc_length.back();
-  auto sampleAt = [&](double s, double & x, double & y, double & theta) {
-      if (s <= 0.0) {
-        x = points.front().x();
-        y = points.front().y();
-        theta = yaw.front();
-        return;
-      }
-      if (s >= total_length) {
-        x = points.back().x();
-        y = points.back().y();
-        theta = yaw.back();
-        return;
-      }
-      const auto it = std::upper_bound(arc_length.begin(), arc_length.end(), s);
-      size_t index = static_cast<size_t>(std::distance(arc_length.begin(), it)) - 1;
-      index = std::min(index, num_points - 2);
-      const double segment_length = arc_length[index + 1] - arc_length[index];
-      const double alpha = (segment_length > 1e-12) ?
-        (s - arc_length[index]) / segment_length : 0.0;
-      x = points[index].x() + alpha * (points[index + 1].x() - points[index].x());
-      y = points[index].y() + alpha * (points[index + 1].y() - points[index].y());
-      theta = yaw[index] + alpha * (yaw[index + 1] - yaw[index]);
-    };
+  auto sampleAt = [&](double s, double &x, double &y, double &theta) {
+    if (s <= 0.0) {
+      x = points.front().x();
+      y = points.front().y();
+      theta = yaw.front();
+      return;
+    }
+    if (s >= total_length) {
+      x = points.back().x();
+      y = points.back().y();
+      theta = yaw.back();
+      return;
+    }
+    const auto it = std::upper_bound(arc_length.begin(), arc_length.end(), s);
+    size_t index =
+        static_cast<size_t>(std::distance(arc_length.begin(), it)) - 1;
+    index = std::min(index, num_points - 2);
+    const double segment_length = arc_length[index + 1] - arc_length[index];
+    const double alpha = (segment_length > 1e-12)
+                             ? (s - arc_length[index]) / segment_length
+                             : 0.0;
+    x = points[index].x() + alpha * (points[index + 1].x() - points[index].x());
+    y = points[index].y() + alpha * (points[index + 1].y() - points[index].y());
+    theta = yaw[index] + alpha * (yaw[index + 1] - yaw[index]);
+  };
 
   // 平移路径的朝向序列，使最近点处的参考朝向与机器人当前朝向最接近。
   double start_x = 0.0;
@@ -312,13 +410,15 @@ bool MpcController::buildReference(
   double start_yaw = 0.0;
   sampleAt(start_arc_length, start_x, start_y, start_yaw);
   const double yaw_offset =
-    std::round((current_state(2) - start_yaw) / (2.0 * kPi)) * 2.0 * kPi;
+      std::round((current_state(2) - start_yaw) / (2.0 * kPi)) * 2.0 * kPi;
 
   const double speed = config_.desired_linear_vel;
   reference_states.reserve(static_cast<size_t>(horizon + 1));
-  reference_controls.assign(static_cast<size_t>(horizon), ControlVector::Zero());
+  reference_controls.assign(static_cast<size_t>(horizon),
+                            ControlVector::Zero());
   for (int k = 0; k <= horizon; ++k) {
-    const double s = std::min(total_length, start_arc_length + k * speed * config_.dt);
+    const double s =
+        std::min(total_length, start_arc_length + k * speed * config_.dt);
     double x = 0.0;
     double y = 0.0;
     double theta = 0.0;
@@ -339,7 +439,8 @@ bool MpcController::buildReference(
   return true;
 }
 
-}  // 命名空间 nav_hw3_mpc_controller
+} // namespace nav_hw3_mpc_controller
 
 #include "pluginlib/class_list_macros.hpp"
-PLUGINLIB_EXPORT_CLASS(nav_hw3_mpc_controller::MpcController, nav2_core::Controller)
+PLUGINLIB_EXPORT_CLASS(nav_hw3_mpc_controller::MpcController,
+                       nav2_core::Controller)
