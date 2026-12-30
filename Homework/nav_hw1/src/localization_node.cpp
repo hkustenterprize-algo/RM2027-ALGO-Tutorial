@@ -92,6 +92,16 @@ public:
     // 也用于 GICP 内部的最近邻搜索。
     // ============================================================================
 
+    RCLCPP_INFO(get_logger(), "Loading map from %s", map_file_.c_str());
+    const auto map = hw6::loadMapPGM(map_file_, resolution_, origin_x_, origin_y_);
+    const auto map_pcl = hw6::buildMapPointCloud(map, wall_height_, wall_sample_step_);
+
+    target_cloud_ = pclToSmallGicp(*map_pcl);
+    target_cloud_ = small_gicp::voxelgrid_sampling(*target_cloud_, target_voxel_size_);
+    target_tree_ = std::make_shared<small_gicp::KdTree<small_gicp::PointCloud>>(target_cloud_);
+    small_gicp::estimate_covariances(*target_cloud_, *target_tree_, num_neighbors_);
+    RCLCPP_INFO(get_logger(), "map cloud %zu -> %zu points", map_pcl->size(), target_cloud_->size());
+
     // TF 发布器（发 map -> odom）和监听器（查 odom -> base_link）已初始化好；
     // 未实现 TODO 前默认以 10 Hz 广播单位阵 map -> odom，方便先在 RViz2 中观察模拟里程计漂移。
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
@@ -105,7 +115,7 @@ public:
         scan_topic_, rclcpp::SensorDataQoS(),
         [this](const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg) { pointCloudCallback(msg); });
 
-    RCLCPP_INFO(get_logger(), "Loading map from %s", map_file_.c_str());
+
     RCLCPP_INFO(get_logger(), "Waiting for point clouds on %s", scan_topic_.c_str());
   }
 
@@ -137,6 +147,21 @@ private:
     tf_broadcaster_->sendTransform(tf_msg);
   }
 
+
+  bool lookupOdom(const rclcpp::Time& stamp, Eigen::Isometry3d& T) {
+    try {
+      const auto tf = tf_buffer_->lookupTransform(odom_frame_, base_frame_, stamp,
+                                                  rclcpp::Duration::from_seconds(odom_tf_timeout_));
+      const auto& t = tf.transform.translation;
+      const auto& q = tf.transform.rotation;
+      T = Eigen::Translation3d(t.x, t.y, t.z) * Eigen::Quaterniond(q.w, q.x, q.y, q.z);
+      return true;
+    } catch (const tf2::TransformException& e) {
+      RCLCPP_WARN(get_logger(), "no odom tf: %s", e.what());
+      return false;
+    }
+  }
+  
   void pointCloudCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg) {
     // ============================================================================
     // TODO(学生) 任务 3：用静态地图做 GICP 定位并发布 TF。
@@ -195,11 +220,40 @@ private:
     //    TF 查询失败时沿用上一次 map -> odom。
     //    不要每帧重置 current_pose_。
     // ============================================================================
+    pcl::PointCloud<pcl::PointXYZ> scan_pcl;
+    pcl::fromROSMsg(*msg, scan_pcl);
+    if (scan_pcl.empty()) return;
 
-    (void)msg;
-    RCLCPP_WARN_ONCE(get_logger(),
-                     "GICP localization is not implemented yet. Follow the TODO comments "
-                     "in localization_node.cpp.");
+    auto source = pclToSmallGicp(scan_pcl);
+    source = small_gicp::voxelgrid_sampling(*source, source_voxel_size_);
+    small_gicp::estimate_covariances(*source, num_neighbors_);
+
+    // 用timestamp
+    Eigen::Isometry3d odom_to_base = Eigen::Isometry3d::Identity();
+    const bool got_odom = lookupOdom(msg->header.stamp, odom_to_base);
+
+    Eigen::Isometry3d guess = current_pose_;
+    if (got_odom && have_map_to_odom_) guess = last_map_to_odom_ * odom_to_base;
+
+    const auto result = registration_.align(*target_cloud_, *source, *target_tree_, guess);
+    if (!result.converged || result.num_inliers < source->size() / 2) {
+      RCLCPP_WARN(get_logger(), "GICP failed, converged=%d inliers=%zu/%zu", result.converged,
+                  result.num_inliers, source->size());
+      return;
+    }
+    current_pose_ = result.T_target_source;
+
+    const Eigen::Vector3d p = current_pose_.translation();
+    const Eigen::Matrix3d R = current_pose_.linear();
+    RCLCPP_INFO(get_logger(), "GICP ok, inliers=%zu/%zu iter=%zu  x=%.3f y=%.3f yaw=%.3f",
+                result.num_inliers, source->size(), result.iterations, p.x(), p.y(),
+                std::atan2(R(1, 0), R(0, 0)));
+
+    if (!got_odom) return; 
+    last_map_to_odom_ = current_pose_ * odom_to_base.inverse();
+    have_map_to_odom_ = true;
+    publishTransform(msg->header.stamp, map_frame_, odom_frame_, last_map_to_odom_);
+
   }
 
   std::string map_file_;
