@@ -1,8 +1,8 @@
 // 第 5 章 5.2.4 节 课堂练习模板：13 维整车建模与更新（对标 RM2027-RV RobotModel）
 // 请按下方 Task 01 ~ Task 04 提示补全代码，然后编译运行：
-//   mkdir -p build && cd build && cmake .. && make -j
-//   ./tracker_task
-//   python3 ../scripts/plot_robot.py
+//   cmake -B build && make -C build
+//   ./build/tracker_task
+//   python3 scripts/plot_robot.py
 
 #include "simple_ekf.hpp"
 

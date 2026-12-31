@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <exception>
 #include <iostream>
@@ -72,7 +73,7 @@ int main(int argc, char ** argv)
         cv::VideoCapture video(video_path);
         if (!video.isOpened()) {
             std::cerr << "无法打开视频: " << video_path
-                      << "\n提示：请在 4_hello_solver/ 目录下运行。\n";
+                      << "\n提示：请在 1_hello_solver/ 目录下运行。\n";
             return 1;
         }
 
@@ -141,32 +142,45 @@ int main(int argc, char ** argv)
                     // solved = cv::solvePnP( , , , , rvec, tvec);
                 }
 
-                // #### Task 04 ##################################################
-                // 目前界面只打印占位值 0.000。
-                // 请改写下方参数，把解出的 tvec（x, y, z，单位米）和 rvec（弧度）显示出来：
-                // 提示：double 值通过 tvec.at<double>(0) / (1) / (2) 读取。
-                // ###############################################################
+                // 以下姿态转换与重投影可视化已预置（填完 Task 01 ~ 03 后自动生效）
                 double tx = 0.0, ty = 0.0, tz = 0.0;
                 double rx = 0.0, ry = 0.0, rz = 0.0;
+                double yaw = 0.0, pitch = 0.0, roll = 0.0;
+                double reproj_err = 0.0;
+                if (solved && tvec.at<double>(2) > 0) {
+                    tx = tvec.at<double>(0);
+                    ty = tvec.at<double>(1);
+                    tz = tvec.at<double>(2);
+                    rx = rvec.at<double>(0);
+                    ry = rvec.at<double>(1);
+                    rz = rvec.at<double>(2);
+
+                    // 在 OpenCV 相机坐标系（X 右、Y 下、Z 前）下按内旋 Y-X-Z 分解欧拉角
+                    cv::Mat rmat;
+                    cv::Rodrigues(rvec, rmat);
+                    yaw = std::atan2(rmat.at<double>(0, 2), rmat.at<double>(2, 2));
+                    pitch = -std::asin(std::clamp(rmat.at<double>(1, 2), -1.0, 1.0));
+                    roll = std::atan2(rmat.at<double>(1, 0), rmat.at<double>(1, 1));
+
+                    std::vector<cv::Point2f> projected;
+                    cv::projectPoints(
+                        object_points, rvec, tvec, cal.camera_matrix, cal.distortion, projected);
+                    for (size_t i = 0; i < projected.size(); ++i) {
+                        reproj_err += cv::norm(projected[i] - image_points[i]);
+                        cv::drawMarker(
+                            frame, projected[i], cv::Scalar(0, 0, 255), cv::MARKER_CROSS, 14, 2);
+                    }
+                    reproj_err /= static_cast<double>(projected.size());
+
+                    cv::drawFrameAxes(frame, cal.camera_matrix, cal.distortion, rvec, tvec, 0.05f);
+                }
+
                 cv::putText(
                     frame, cv::format("tvec (m):   x %.3f  y %.3f  z %.3f", tx, ty, tz),
                     {10, 35}, cv::FONT_HERSHEY_SIMPLEX, 0.75, {0, 255, 255}, 2);
                 cv::putText(
                     frame, cv::format("rvec (rad): %.3f  %.3f  %.3f", rx, ry, rz),
                     {10, 70}, cv::FONT_HERSHEY_SIMPLEX, 0.75, {0, 255, 255}, 2);
-
-                // #### Task 05 ##################################################
-                // 1) 调用 cv::Rodrigues(rvec, rmat) 将旋转向量转为 3x3 旋转矩阵 rmat，
-                //    并从中提取欧拉角（yaw, pitch, roll）打印到画面上。
-                // 2) 调用 cv::projectPoints(...) 将 object_points 重投影回图像，
-                //    用红色十字标出重投影点并计算平均重投影误差（像素），同时用
-                //    cv::drawFrameAxes(...) 画出装甲板三维坐标轴检查姿态方向。
-                // ###############################################################
-                double yaw = 0.0, pitch = 0.0, roll = 0.0;
-                double reproj_err = 0.0;
-                if (solved) {
-                    // TODO: 在此补全 Rodrigues -> 欧拉角、projectPoints 重投影误差与 drawFrameAxes
-                }
                 cv::putText(
                     frame, cv::format("euler (rad): yaw %.2f  pitch %.2f  roll %.2f", yaw, pitch, roll),
                     {10, 105}, cv::FONT_HERSHEY_SIMPLEX, 0.75, {0, 255, 255}, 2);

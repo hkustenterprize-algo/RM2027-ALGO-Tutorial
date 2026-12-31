@@ -73,7 +73,7 @@ int main(int argc, char ** argv)
         cv::VideoCapture video(video_path);
         if (!video.isOpened()) {
             std::cerr << "无法打开视频: " << video_path
-                      << "\n提示：请在 4_hello_solver/ 目录下运行。\n";
+                      << "\n提示：请在 1_hello_solver/ 目录下运行。\n";
             return 1;
         }
 
@@ -81,12 +81,19 @@ int main(int argc, char ** argv)
         const float LIGHTBAR_LENGTH = static_cast<float>(cal.armor_height);
 
         // #### Task 01 参考答案 #################################################
+        // object_points 是装甲板局部坐标系下 4 个角点的 3D 物理坐标（单位：米）。
+        // 坐标系定义：原点在装甲板中心，x 向右、y 向下、z 垂直装甲板平面（右手系）。
+        // 提示：
+        // - 四个点都在 z = 0 平面上，使用 ±ARMOR_WIDTH / 2.0f 与 ±LIGHTBAR_LENGTH / 2.0f 填写。
+        // - 点序必须与检测器输出的 armor.points 一一对应（0 左上 -> 1 右上 -> 2 右下 -> 3 左下）。
+        // #######################################################################
         std::vector<cv::Point3f> object_points = {
             {-ARMOR_WIDTH / 2.0f, -LIGHTBAR_LENGTH / 2.0f, 0.0f},  // 0: 左上
             { ARMOR_WIDTH / 2.0f, -LIGHTBAR_LENGTH / 2.0f, 0.0f},  // 1: 右上
             { ARMOR_WIDTH / 2.0f,  LIGHTBAR_LENGTH / 2.0f, 0.0f},  // 2: 右下
             {-ARMOR_WIDTH / 2.0f,  LIGHTBAR_LENGTH / 2.0f, 0.0f},  // 3: 左下
         };
+        // #######################################################################
 
         cv::namedWindow("PnP Answer - q: quit, space: pause", cv::WINDOW_NORMAL);
         cv::resizeWindow("PnP Answer - q: quit, space: pause", 960, 768);
@@ -108,14 +115,21 @@ int main(int argc, char ** argv)
                 }
 
                 // #### Task 02 参考答案 #########################################
+                // image_points 是图像上检测到的 4 个 2D 像素角点。
+                // 从 armor.points 中按「0 左上 -> 1 右上 -> 2 右下 -> 3 左下」填入。
+                // ###############################################################
                 std::vector<cv::Point2f> image_points = {
                     armor.points[0],  // 0: 左上
                     armor.points[1],  // 1: 右上
                     armor.points[2],  // 2: 右下
                     armor.points[3],  // 3: 左下
                 };
+                // ###############################################################
 
                 // #### Task 03 参考答案 #########################################
+                // 调用 cv::solvePnP 求解装甲板相对相机的位姿（rvec, tvec）。
+                // 参数依次为：3D 物体点、2D 图像点、相机内参矩阵、畸变系数、输出 rvec、输出 tvec。
+                // ###############################################################
                 cv::Mat rvec, tvec;
                 bool solved = cv::solvePnP(
                     object_points, image_points, cal.camera_matrix, cal.distortion,
@@ -123,8 +137,9 @@ int main(int argc, char ** argv)
                 if (!solved || tvec.at<double>(2) <= 0) {
                     continue;
                 }
+                // ###############################################################
 
-                // #### Task 04 参考答案 #########################################
+                // 以下姿态转换与重投影可视化已预置
                 cv::putText(
                     frame,
                     cv::format(
@@ -138,9 +153,7 @@ int main(int argc, char ** argv)
                         rvec.at<double>(0), rvec.at<double>(1), rvec.at<double>(2)),
                     {10, 70}, cv::FONT_HERSHEY_SIMPLEX, 0.75, {0, 255, 255}, 2);
 
-                // #### Task 05 参考答案 #########################################
-                // 注意：此处在 OpenCV 相机坐标系（X 右、Y 下、Z 前）下按内旋 Y-X-Z 分解欧拉角：
-                // yaw 绕竖直 Y 轴，pitch 绕水平 X 轴，roll 绕光轴 Z 轴。
+                // 在 OpenCV 相机坐标系（X 右、Y 下、Z 前）下按内旋 Y-X-Z 分解欧拉角
                 cv::Mat rmat;
                 cv::Rodrigues(rvec, rmat);
                 double yaw = std::atan2(rmat.at<double>(0, 2), rmat.at<double>(2, 2));
