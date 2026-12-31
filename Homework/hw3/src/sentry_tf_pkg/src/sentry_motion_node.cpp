@@ -15,14 +15,14 @@ namespace RM2027
   {
     publish_joint_states_ = declare_parameter<bool>("publish_joint_states", true);
 
+    publish_period_ms_ = declare_parameter<int>("publish_period_ms", 50);
+
+    publisher_ = create_publisher<sensor_msgs::msg::JointState>("/joint_states", 10);
+
     broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
 
     timer_ = create_wall_timer(std::chrono::milliseconds(publish_period_ms_), 
             [this]() { PublishTransform(); });
-
-    publisher_ = create_publisher<sensor_msgs::msg::JointState>("/joint_states", 10);
-  
-    publish_period_ms_ = declare_parameter<int>("publish_period_ms", 50);
   }
           
   void SentryMotionNode::PublishTransform()

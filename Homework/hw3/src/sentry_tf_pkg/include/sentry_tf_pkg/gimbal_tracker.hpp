@@ -39,6 +39,8 @@ private:
   bool has_target_ = false;
   double small_yaw_angle_ = 0.0;
   double alpha_cont_ = 0.0;
+  double alpha_slow_ = 0.0;
+  bool alpha_initialized_ = false;
 };
 
 }

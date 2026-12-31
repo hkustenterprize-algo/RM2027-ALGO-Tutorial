@@ -19,6 +19,7 @@ namespace
   constexpr double kSmallYawLimit = 0.610865;
   constexpr double kPitchLimit = 0.523599;
   constexpr double kPi = 3.14159265358979323846;
+  constexpr double kSmallYawSoftLimit = 0.6;
 } 
 
 GimbalTracker::GimbalTracker() : Node("gimbal_tracker")
@@ -59,20 +60,25 @@ void GimbalTracker::updateGimbal()
       }
       alpha_cont_ = alpha;
 
-      double q_small = 0.7 * alpha;
+      const double dt = 0.05;  
+      const double tau = 2.0;  
+      alpha_slow_ += (alpha_cont_ - alpha_slow_) * dt / tau;
+
+      double q_small = alpha_cont_ - alpha_slow_;
       q_small = std::max(
         -kSmallYawLimit, std::min(kSmallYawLimit, q_small));
 
       double q_main = 0.0;
       double q_pitch = 0.0;
-      solveGimbal(p_base, alpha, q_small, q_main, q_pitch);
 
-      while (q_main - main_angle_ > kPi) {
-        q_main -= 2.0 * kPi;
-      }
-      while (q_main - main_angle_ < -kPi) {
-        q_main += 2.0 * kPi;
-      }
+      solveGimbal(p_base, alpha_cont_, q_small, q_main, q_pitch);
+
+      // while (q_main - main_angle_ > kPi) {
+      //   q_main -= 2.0 * kPi;
+      // }
+      // while (q_main - main_angle_ < -kPi) {
+      //   q_main += 2.0 * kPi;
+      // }
       main_angle_ = q_main;
       small_yaw_angle_ = q_small;
       pitch_angle_ = q_pitch;
