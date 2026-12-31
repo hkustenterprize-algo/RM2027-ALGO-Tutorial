@@ -38,24 +38,60 @@ def generate_launch_description():
     #    Set autostart and node_names so it manages every Nav2 server you
     #    start (planner_server, controller_server, behavior_server,
     #    bt_navigator).
-    #
+    lifecycle_manager = Node(
+        package="nav2_lifecycle_manager",
+        executable="lifecycle_manager",
+        parameters=[{
+            "node_names": [
+                "planner_server", 
+                "controller_server", 
+                "behavior_server", 
+                "bt_navigator"
+            ],
+            "autostart": True
+        }]
+    )
+
     # 2. Nav2 Planner Server:
     #      nav2_planner/planner_server
     #    Load config_file. Fill in planner_server and global_costmap in
     #    config/nav_hw2.yaml (including the Theta* planner plugin).
-    #
+    planner_server = Node(
+        package="nav2_planner",
+        executable="planner_server",
+        name="planner_server",
+        output="screen",
+        parameters=[config_file]
+    )
+
     # 3. Nav2 Behavior Server:
     #      nav2_behaviors/behavior_server
     #    Load config_file. Fill in behavior_server in config/nav_hw2.yaml
     #    (Spin, BackUp and Wait).
-    #
+    behavior_server = Node(
+        package="nav2_behaviors",
+        executable="behavior_server",
+        name="behavior_server",
+        output="screen",
+        parameters=[config_file]
+    )
+
     # 4. Nav2 BT Navigator:
     #      nav2_bt_navigator/bt_navigator
     #    Load config_file. Use the default behavior tree installed by
     #    nav2_bt_navigator under behavior_trees/
     #    (navigate_to_pose_w_replanning_and_recovery.xml) through the
     #    default_nav_to_pose_bt_xml parameter.
-    #
+
+    bt_xml = PathJoinSubstitution([FindPackageShare("nav2_bt_navigator"), "behavior_trees", "navigate_to_pose_w_replanning_and_recovery.xml"])
+
+    bt_navigator = Node(
+        package="nav2_bt_navigator",
+        executable="bt_navigator",
+        name="bt_navigator",
+        parameters=[config_file, {"default_nav_to_pose_bt_xml": bt_xml}]
+    )
+
     # Add every node you enable to the LaunchDescription below.
     # ------------------------------------------------------------------
 
@@ -80,6 +116,10 @@ def generate_launch_description():
             # TODO(student): add lifecycle_manager, planner_server,
             # behavior_server and bt_navigator to this list once they are
             # configured above.
+            lifecycle_manager,
+            planner_server,
+            behavior_server,
+            bt_navigator,
             controller_server,
             rviz_node,
         ]

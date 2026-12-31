@@ -29,7 +29,7 @@ simulation_node:
     # The simulator publishes its prior map as the raw occupancy map.
     # The local costmap is intentionally NOT published by the simulator;
     # Nav2's controller server builds it from /scan.
-    prior_map_topic: simulation/prior_map
+    prior_map_topic: /simulation/prior_map
     ground_truth_topic: ground_truth/pose
     robot_marker_topic: simulation/robot
     seed: 42
@@ -46,9 +46,24 @@ simulation_node:
 # ---------------------------------------------------------------------------
 global_costmap:
   global_costmap:
-    ros__parameters: {}
+    ros__parameters:
       # TODO(student): fill in global_frame, robot_base_frame, resolution,
       # robot_radius, plugins, static_layer, inflation_layer, ...
+      global_frame: map
+      robot_base_frame: base_link
+      resolution: 0.05
+      robot_radius: 0.20
+      plugins: [static_layer, inflation_layer]
+      static_layer: 
+        plugin: nav2_costmap_2d::StaticLayer
+        enabled: true
+        map_topic: /simulation/prior_map      #地图原点与尺寸由 StaticLayer 订阅 /simulation prior_map 自动对齐
+        map_subscribe_transient_local: true
+      inflation_layer: 
+        plugin: nav2_costmap_2d::InflationLayer
+        inflation_radius: 0.6
+        cost_scaling_factor: 3.0
+
 
 # ---------------------------------------------------------------------------
 # Example: local costmap used by the controller server.
@@ -84,7 +99,7 @@ local_costmap:
           raytrace_min_range: 0.0
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
-        inflation_radius: 0.6
+        inflation_radius: 1.0
         cost_scaling_factor: 3.0
       always_send_full_costmap: true
 
@@ -98,8 +113,15 @@ local_costmap:
 # w_traversal_cost. Also configure the global_costmap section above.
 # ---------------------------------------------------------------------------
 planner_server:
-  ros__parameters: {}
+  ros__parameters: 
     # TODO(student): fill in planner_plugins and the GridBased plugin.
+    planner_plugins: [GridBased]
+    GridBased:
+      plugin: nav2_theta_star_planner::ThetaStarPlanner
+      # how_many_corners:
+      # w_euc_cost: 
+      # w_traversal_cost:
+
 
 # ---------------------------------------------------------------------------
 # Example: Controller Server.
@@ -159,8 +181,22 @@ controller_server:
 # costmap/frame settings.
 # ---------------------------------------------------------------------------
 behavior_server:
-  ros__parameters: {}
+  ros__parameters: 
     # TODO(student): fill in behavior_plugins, the three plugins and frames.
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_link
+    behavior_plugins: [spin, backup, wait]
+    spin:
+      plugin: nav2_behaviors::Spin
+    backup:
+      plugin: nav2_behaviors::BackUp
+    wait:
+      plugin: nav2_behaviors::Wait
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
 
 # ---------------------------------------------------------------------------
 # TODO(student): BT Navigator.
@@ -172,5 +208,12 @@ behavior_server:
 # default_nav_to_pose_bt_xml (see the TODO in nav_hw2_nav2.launch.py).
 # ---------------------------------------------------------------------------
 bt_navigator:
-  ros__parameters: {}
+  ros__parameters: 
     # TODO(student): fill in frames, odom_topic, navigators and the BT XML.
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: odom
+    navigators: [navigate_to_pose]
+    navigate_to_pose.plugin:
+      nav2_bt_navigator::NavigateToPoseNavigator
+
