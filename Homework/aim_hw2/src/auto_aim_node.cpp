@@ -156,17 +156,12 @@ public:
     // SimpleEKF 在不传解析雅可比时会自动用中心数值差分求 H，无需手推雅可比矩阵
     DemoRobotModel()
         : ekf_(robotTransition, makeMeasurementFunction(0), robotTransitionJacobian, nullptr) {
-        single_armor_config_.P.setZero();
-        single_armor_config_.P.diagonal() << 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 0.5, 10.0, 0.02, 0.02, 0.01, 0.01, 0.01;
-        single_armor_config_.Q.setZero();
-        single_armor_config_.Q.diagonal() << 0.05, 0.05, 0.01, 2.0, 2.0, 0.5, 0.2, 5.0, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4;
-        single_armor_config_.R.setZero();
-        single_armor_config_.R.diagonal() << 0.002, 0.002, 0.001, 0.01;
-
-        double_armor_config_ = single_armor_config_;
-        double_armor_config_.Q.diagonal()(8) = 1e-3;
-        double_armor_config_.Q.diagonal()(9) = 1e-3;
-        double_armor_config_.R.diagonal() << 0.0015, 0.0015, 0.001, 0.01;
+        ekf_config_.P.setZero();
+        ekf_config_.P.diagonal() << 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 0.5, 10.0, 0.02, 0.02, 0.01, 0.01, 0.01;
+        ekf_config_.Q.setZero();
+        ekf_config_.Q.diagonal() << 0.05, 0.05, 0.01, 2.0, 2.0, 0.5, 0.2, 5.0, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4;
+        ekf_config_.R.setZero();
+        ekf_config_.R.diagonal() << 0.002, 0.002, 0.001, 0.01;
     }
 
     std::array<MeasurementVector, 4> getArmorList(double dt) const {
@@ -193,60 +188,51 @@ public:
         initial_state(6) = normalizeAngle(z(3));
         initial_state(8) = initial_radius;
         initial_state(9) = initial_radius;
-        ekf_.init(initial_state, single_armor_config_);
+        ekf_.init(initial_state, ekf_config_);
         initialized_ = true;
         last_time_ = time;
     }
 
-    int updateFrame(const std::vector<MeasurementVector> &observations, double time, double &output_nis) {
+    int updateFrame(const MeasurementVector &obs, double time, double &output_nis) {
         output_nis = 0.0;
-        if (observations.empty()) return -1;
         if (!initialized_ || (time - last_time_) > 0.5) {
-            reinit(observations.front(), time);
+            reinit(obs, time);
             return 0;
         }
 
-        double dt = std::max(1e-4, time - last_time_);
-        const int armor_count = static_cast<int>(observations.size());
-        bool predicted_this_round = false;
-        int last_matched_id = -1;
+        const double dt = std::max(1e-4, time - last_time_);
 
-        for (const auto &raw_observation : observations) {
-            // ==================== Task 03 ====================
-            // 遍历 getArmorList(predicted_this_round ? 0.0 : dt) 找到与 raw_observation(3) 夹角最小的 best_id，
-            // 并做角度解缠：aligned_observation(3) = predicted_armors[best_id](3) - angle_diff
-            int best_id = -1;
-            MeasurementVector aligned_observation = raw_observation;
-            // TODO: 补全最小角度差 ID 匹配与角度解缠
-            (void)predicted_this_round;
-            // #######################################################################
+        // ==================== Task 03 ====================
+        // 遍历 getArmorList(dt) 找到与 obs(3) 夹角最小的 best_id，
+        // 并做角度解缠：aligned_obs(3) = predicted_armors[best_id](3) - angle_diff
+        int best_id = -1;
+        MeasurementVector aligned_obs = obs;
+        // TODO: 补全最小角度差 ID 匹配与角度解缠
+        (void)dt;
+        // #######################################################################
 
-            if (best_id < 0 || best_id > 3) {
-                continue;
-            }
-            last_matched_id = best_id;
-
-            // ==================== Task 04 ====================
-            // 1) 调用 ekf_.setMeasurementFunction(makeMeasurementFunction(best_id)) 动态绑定观测模型
-            // 2) 根据 armor_count >= 2 切换 double_armor_config_ / single_armor_config_ 的 Q 与 R
-            // 3) 若 !predicted_this_round，调用 ekf_.predict(dt) 并将 predicted_this_round 置为 true
-            // 4) 调用 output_nis = ekf_.update(aligned_observation)
-            // TODO: 补全动态观测绑定、单双板噪声切换与预测更新
-            (void)armor_count;
-            (void)aligned_observation;
-            // #######################################################################
-
-            // ==================== Task 05 ====================
-            // 1) 取出状态 state = ekf_.getState()，对 state(6) 调用 normalizeAngle
-            // 2) 将半径 state(8), state(9) 限幅在 [0.18, 0.45] 并写回 ekf_.setState(state)
-            // 3) 若 |state(3)| > 15.0 || |state(4)| > 15.0 || |state(7)| > 20.0，
-            //    调用 reinit(raw_observation, time) 熔断重置并返回 best_id
-            // TODO: 补全状态归一化、半径限幅与速度发散熔断
-            // #######################################################################
+        if (best_id < 0 || best_id > 3) {
+            return -1;
         }
 
+        // ==================== Task 04 ====================
+        // 1) 调用 ekf_.setMeasurementFunction(makeMeasurementFunction(best_id)) 动态绑定观测模型
+        // 2) 调用 ekf_.predict(dt) 执行状态预测
+        // 3) 调用 output_nis = ekf_.update(aligned_obs) 执行单板观测更新
+        // TODO: 补全动态观测绑定、预测与更新
+        (void)aligned_obs;
+        // #######################################################################
+
+        // ==================== Task 05 ====================
+        // 1) 取出状态 state = ekf_.getState()，对 state(6) 调用 normalizeAngle
+        // 2) 将半径 state(8), state(9) 限幅在 [0.18, 0.45] 并写回 ekf_.setState(state)
+        // 3) 若 |state(3)| > 15.0 || |state(4)| > 15.0 || |state(7)| > 20.0，
+        //    调用 reinit(obs, time) 熔断重置并返回 best_id
+        // TODO: 补全状态归一化、半径限幅与速度发散熔断
+        // #######################################################################
+
         last_time_ = time;
-        return last_matched_id;
+        return best_id;
     }
 
     bool isInitialized() const { return initialized_; }
@@ -254,8 +240,7 @@ public:
 
 private:
     SimpleEKF<kStateSize, kMeasurementSize> ekf_;
-    EKFConfig<kStateSize, kMeasurementSize> single_armor_config_;
-    EKFConfig<kStateSize, kMeasurementSize> double_armor_config_;
+    EKFConfig<kStateSize, kMeasurementSize> ekf_config_;
     bool initialized_ = false;
     double last_time_ = 0.0;
 };
@@ -337,6 +322,7 @@ private:
         }
 
         if (pass_nd == 3 && pass_drag == 3) {
+            ballistic_passed_ = true;
             RCLCPP_INFO(get_logger(),
                         "[PASS] Ballistic Unit Tests (3m / 5m / 7m): No-Drag & 17mm Drag residuals < 1e-3 m!");
         } else if (pass_nd == 3) {
@@ -347,6 +333,14 @@ private:
             RCLCPP_INFO(get_logger(),
                         "[PENDING] Ballistic Unit Tests waiting for Task 06 / Task 07 implementation.");
         }
+    }
+
+    std::string passStatusTag() const {
+        if (ballistic_passed_ && ekf_passed_) {
+            return "[ALL PASS]";
+        }
+        return std::string("[Ballistic: ") + (ballistic_passed_ ? "PASS" : "PENDING") +
+               " | EKF: " + (ekf_passed_ ? "PASS" : "PENDING") + "]";
     }
 
     void onGroundTruth(const geometry_msgs::msg::PoseArray::SharedPtr msg) {
@@ -385,11 +379,11 @@ private:
         // Step 1: Task 01 — TF2 transform camera_optical_frame -> gimbal_odom
         auto observations = transformArmorsToOdom(*msg);
 
-        // Step 2: Tasks 02~05 — 13D Whole-Robot EKF update
+        // Step 2: Tasks 02~05 — 13D Whole-Robot EKF update (single most-facing armor per frame)
         double nis = 0.0;
         int matched_id = -1;
         if (!observations.empty()) {
-            matched_id = model_.updateFrame(observations, now_sec, nis);
+            matched_id = model_.updateFrame(observations.front(), now_sec, nis);
         }
 
         const bool ekf_ready = model_.isInitialized() && matched_id >= 0 && model_.state().allFinite();
@@ -452,23 +446,18 @@ private:
         if (now_sec - last_log_time_ >= 1.0) {
             last_log_time_ = now_sec;
             if (observations.empty()) {
+                const std::string status_tag = passStatusTag();
                 RCLCPP_INFO(get_logger(),
-                            "[t=%.1fs] Waiting for Task 01 (TF2 transform camera_optical_frame -> gimbal_odom)...",
-                            elapsed);
+                            "[t=%.1fs] Waiting for Task 01 (TF2 transform camera_optical_frame -> gimbal_odom)... | %s",
+                            elapsed, status_tag.c_str());
             } else if (!ekf_ready) {
+                const std::string status_tag = passStatusTag();
                 RCLCPP_INFO(get_logger(),
-                            "[t=%.1fs] Task 01 OK (%zu armors in gimbal_odom). Waiting for Task 02~05 (EKF)...",
-                            elapsed, observations.size());
+                            "[t=%.1fs] Task 01 OK (%zu armors in gimbal_odom). Waiting for Task 02~05 (EKF)... | %s",
+                            elapsed, observations.size(), status_tag.c_str());
             } else {
                 const auto &st = model_.state();
                 const double rmse = (eval_count_ > 0) ? std::sqrt(center_sq_err_sum_ / eval_count_) : 0.0;
-                RCLCPP_INFO(get_logger(),
-                            "[t=%.1fs] EKF | RMSE=%.4fm | vyaw=%.2f (GT %.2f) | r1/r2=%.3f/%.3f (GT %.2f/%.2f) | "
-                            "Ballistic: pitch=%.2f deg, t_fly=%.1f ms",
-                            elapsed, rmse, st(7), gt_vyaw_, st(8), st(9), gt_r1_, gt_r2_,
-                            (drag_ok ? pitch_d : pitch_nd) * 180.0 / M_PI,
-                            (drag_ok ? t_d : t_nd) * 1000.0);
-
                 if (!ekf_passed_ && elapsed >= 3.5 && eval_count_ >= 80 &&
                     rmse < 0.08 &&
                     std::abs(st(7) - gt_vyaw_) < 0.35 &&
@@ -479,6 +468,15 @@ private:
                                 "[PASS] EKF Convergence Verified! Center RMSE=%.4fm (<0.08), vyaw=%.2f rad/s, r1=%.3fm, r2=%.3fm",
                                 rmse, st(7), st(8), st(9));
                 }
+
+                const std::string status_tag = passStatusTag();
+                RCLCPP_INFO(get_logger(),
+                            "[t=%.1fs] EKF | RMSE=%.4fm | vyaw=%.2f (GT %.2f) | r1/r2=%.3f/%.3f (GT %.2f/%.2f) | "
+                            "Ballistic: pitch=%.2f deg, t_fly=%.1f ms | %s",
+                            elapsed, rmse, st(7), gt_vyaw_, st(8), st(9), gt_r1_, gt_r2_,
+                            (drag_ok ? pitch_d : pitch_nd) * 180.0 / M_PI,
+                            (drag_ok ? t_d : t_nd) * 1000.0,
+                            status_tag.c_str());
             }
         }
     }
@@ -516,30 +514,28 @@ private:
                         bool drag_ok, double pitch_d, double t_d) {
         visualization_msgs::msg::MarkerArray arr;
 
-        // 1. Observed armors in gimbal_odom (Task 01) — Red semi-transparent cubes (fixed IDs 0, 1)
-        for (int i = 0; i < 2; ++i) {
-            if (i < static_cast<int>(observations.size())) {
-                const auto &z = observations[i];
-                auto plate = makeBaseMarker(stamp, "obs_armors", i, visualization_msgs::msg::Marker::CUBE);
-                plate.pose.position.x = z(0);
-                plate.pose.position.y = z(1);
-                plate.pose.position.z = z(2);
-                Eigen::Quaterniond q(Eigen::AngleAxisd(z(3), Eigen::Vector3d::UnitZ()));
-                plate.pose.orientation.x = q.x();
-                plate.pose.orientation.y = q.y();
-                plate.pose.orientation.z = q.z();
-                plate.pose.orientation.w = q.w();
-                plate.scale.x = 0.024;
-                plate.scale.y = 0.145;
-                plate.scale.z = 0.135;
-                plate.color.r = 1.0f;
-                plate.color.g = 0.22f;
-                plate.color.b = 0.28f;
-                plate.color.a = 0.58f;
-                arr.markers.push_back(plate);
-            } else {
-                arr.markers.push_back(makeDeleteMarker(stamp, "obs_armors", i));
-            }
+        // 1. Observed armor in gimbal_odom (Task 01) — Red semi-transparent cube (fixed ID 0)
+        if (!observations.empty()) {
+            const auto &z = observations.front();
+            auto plate = makeBaseMarker(stamp, "obs_armors", 0, visualization_msgs::msg::Marker::CUBE);
+            plate.pose.position.x = z(0);
+            plate.pose.position.y = z(1);
+            plate.pose.position.z = z(2);
+            Eigen::Quaterniond q(Eigen::AngleAxisd(z(3), Eigen::Vector3d::UnitZ()));
+            plate.pose.orientation.x = q.x();
+            plate.pose.orientation.y = q.y();
+            plate.pose.orientation.z = q.z();
+            plate.pose.orientation.w = q.w();
+            plate.scale.x = 0.024;
+            plate.scale.y = 0.145;
+            plate.scale.z = 0.135;
+            plate.color.r = 1.0f;
+            plate.color.g = 0.22f;
+            plate.color.b = 0.28f;
+            plate.color.a = 0.58f;
+            arr.markers.push_back(plate);
+        } else {
+            arr.markers.push_back(makeDeleteMarker(stamp, "obs_armors", 0));
         }
 
         // 2. EKF reconstructed 4 armors (IDs 10..13) + center sphere (ID 14) + trail (ID 15)
@@ -733,6 +729,7 @@ private:
     double gt_vyaw_ = 4.0, gt_r1_ = 0.26, gt_r2_ = 0.20;
     double center_sq_err_sum_ = 0.0;
     int eval_count_ = 0;
+    bool ballistic_passed_ = false;
     bool ekf_passed_ = false;
 };
 

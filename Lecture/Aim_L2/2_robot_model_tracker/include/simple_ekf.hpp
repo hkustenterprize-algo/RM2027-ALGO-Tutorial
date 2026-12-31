@@ -1,5 +1,5 @@
 #pragma once
-// 精简自 RM2027-RV math_tools::EKF（保留通用模板、解析/数值差分雅可比与 NIS 计算）
+// 通用教学版 EKF 模板（支持解析/中心数值差分雅可比与 NIS 计算）
 
 #include <Eigen/Dense>
 #include <cmath>

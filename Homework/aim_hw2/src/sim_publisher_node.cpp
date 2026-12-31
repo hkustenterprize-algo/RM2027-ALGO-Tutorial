@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <geometry_msgs/msg/pose_array.hpp>
+#include <limits>
 #include <random>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
@@ -85,40 +86,49 @@ private:
         const Eigen::Isometry3d T_odom_opt = T_odom_yaw * T_yaw_pitch * T_pitch_cam * T_cam_opt;
         const Eigen::Isometry3d T_opt_odom = T_odom_opt.inverse();
 
-        // 4. Generate visible noisy armors in gimbal_odom, inverse-transform into camera_optical_frame
+        // 4. Generate single most-facing visible noisy armor in gimbal_odom, inverse-transform into camera_optical_frame
         geometry_msgs::msg::PoseArray armor_msg;
         armor_msg.header.stamp = stamp;
         armor_msg.header.frame_id = "camera_optical_frame";
 
         const double camera_to_center_yaw = std::atan2(cy, cx);
+        int best_id = -1;
+        double min_facing_err = std::numeric_limits<double>::max();
+        double best_armor_yaw = 0.0;
         for (int id = 0; id < 4; ++id) {
-            const double r_id = (id % 2 == 0) ? true_r1_ : true_r2_;
             const double armor_yaw = rm_tuto::normalizeAngle(center_yaw + id * M_PI / 2.0);
             const double facing_err = std::abs(rm_tuto::normalizeAngle(armor_yaw - camera_to_center_yaw));
-            if (facing_err < 0.72) {
-                const double ax = cx - r_id * std::cos(armor_yaw) + pos_noise_(rng_);
-                const double ay = cy - r_id * std::sin(armor_yaw) + pos_noise_(rng_);
-                const double az = cz + true_heights_[id] + pos_noise_(rng_) * 0.5;
-                const double noisy_yaw = rm_tuto::normalizeAngle(armor_yaw + yaw_noise_(rng_));
-
-                Eigen::Isometry3d T_odom_armor = Eigen::Isometry3d::Identity();
-                T_odom_armor.translate(Eigen::Vector3d(ax, ay, az));
-                T_odom_armor.rotate(Eigen::AngleAxisd(noisy_yaw, Eigen::Vector3d::UnitZ()));
-
-                const Eigen::Isometry3d T_opt_armor = T_opt_odom * T_odom_armor;
-                const Eigen::Vector3d p_opt = T_opt_armor.translation();
-                const Eigen::Quaterniond q_opt(T_opt_armor.rotation());
-
-                geometry_msgs::msg::Pose pose;
-                pose.position.x = p_opt.x();
-                pose.position.y = p_opt.y();
-                pose.position.z = p_opt.z();
-                pose.orientation.x = q_opt.x();
-                pose.orientation.y = q_opt.y();
-                pose.orientation.z = q_opt.z();
-                pose.orientation.w = q_opt.w();
-                armor_msg.poses.push_back(pose);
+            if (facing_err < 0.85 && facing_err < min_facing_err) {
+                min_facing_err = facing_err;
+                best_id = id;
+                best_armor_yaw = armor_yaw;
             }
+        }
+
+        if (best_id >= 0) {
+            const double r_id = (best_id % 2 == 0) ? true_r1_ : true_r2_;
+            const double ax = cx - r_id * std::cos(best_armor_yaw) + pos_noise_(rng_);
+            const double ay = cy - r_id * std::sin(best_armor_yaw) + pos_noise_(rng_);
+            const double az = cz + true_heights_[best_id] + pos_noise_(rng_) * 0.5;
+            const double noisy_yaw = rm_tuto::normalizeAngle(best_armor_yaw + yaw_noise_(rng_));
+
+            Eigen::Isometry3d T_odom_armor = Eigen::Isometry3d::Identity();
+            T_odom_armor.translate(Eigen::Vector3d(ax, ay, az));
+            T_odom_armor.rotate(Eigen::AngleAxisd(noisy_yaw, Eigen::Vector3d::UnitZ()));
+
+            const Eigen::Isometry3d T_opt_armor = T_opt_odom * T_odom_armor;
+            const Eigen::Vector3d p_opt = T_opt_armor.translation();
+            const Eigen::Quaterniond q_opt(T_opt_armor.rotation());
+
+            geometry_msgs::msg::Pose pose;
+            pose.position.x = p_opt.x();
+            pose.position.y = p_opt.y();
+            pose.position.z = p_opt.z();
+            pose.orientation.x = q_opt.x();
+            pose.orientation.y = q_opt.y();
+            pose.orientation.z = q_opt.z();
+            pose.orientation.w = q_opt.w();
+            armor_msg.poses.push_back(pose);
         }
         armor_pub_->publish(armor_msg);
 

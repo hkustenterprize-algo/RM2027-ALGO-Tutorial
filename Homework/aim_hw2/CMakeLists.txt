@@ -42,16 +42,7 @@ add_executable(auto_aim_node src/auto_aim_node.cpp)
 target_link_libraries(auto_aim_node Eigen3::Eigen)
 ament_target_dependencies(auto_aim_node ${AIM_HW2_DEPS})
 
-set(INSTALL_TARGETS sim_publisher_node auto_aim_node)
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/solution/auto_aim_answer.cpp")
-  add_executable(auto_aim_answer solution/auto_aim_answer.cpp)
-  target_link_libraries(auto_aim_answer Eigen3::Eigen)
-  ament_target_dependencies(auto_aim_answer ${AIM_HW2_DEPS})
-  list(APPEND INSTALL_TARGETS auto_aim_answer)
-endif()
-
-install(TARGETS ${INSTALL_TARGETS}
+install(TARGETS sim_publisher_node auto_aim_node
   DESTINATION lib/${PROJECT_NAME}
 )
 

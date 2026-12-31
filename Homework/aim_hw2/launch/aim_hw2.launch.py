@@ -3,7 +3,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.conditions import IfCondition, UnlessCondition
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -16,7 +16,6 @@ def generate_launch_description():
     with open(urdf_path, "r", encoding="utf-8") as f:
         robot_description = f.read()
 
-    use_answer = LaunchConfiguration("use_answer")
     rviz_enabled = LaunchConfiguration("rviz")
 
     robot_state_publisher_node = Node(
@@ -34,20 +33,11 @@ def generate_launch_description():
         output="screen",
     )
 
-    auto_aim_student_node = Node(
+    auto_aim_node = Node(
         package="aim_hw2",
         executable="auto_aim_node",
         name="auto_aim_node",
         output="screen",
-        condition=UnlessCondition(use_answer),
-    )
-
-    auto_aim_answer_node = Node(
-        package="aim_hw2",
-        executable="auto_aim_answer",
-        name="auto_aim_node",
-        output="screen",
-        condition=IfCondition(use_answer),
     )
 
     rviz_node = Node(
@@ -62,19 +52,13 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument(
-                "use_answer",
-                default_value="false",
-                description="Run reference solution (auto_aim_answer) instead of student template (auto_aim_node).",
-            ),
-            DeclareLaunchArgument(
                 "rviz",
                 default_value="true",
                 description="Launch RViz2 visualization.",
             ),
             robot_state_publisher_node,
             sim_publisher_node,
-            auto_aim_student_node,
-            auto_aim_answer_node,
+            auto_aim_node,
             rviz_node,
         ]
     )

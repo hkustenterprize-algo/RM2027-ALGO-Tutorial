@@ -65,14 +65,13 @@ def main():
     ax.legend(fontsize=8)
     ax.grid(True, alpha=0.3)
 
-    # 4. Matched Armor ID & obs count
+    # 4. Matched Armor ID
     ax = axes[1, 1]
     ax.step(t, data["matched_id"], where="post", color="#9467bd", lw=1.5, label="Matched Armor ID (0~3)")
-    ax.fill_between(t, 0, data["obs_cnt"], step="post", alpha=0.2, color="#17becf", label="Visible Armor Count (1 or 2)")
     ax.set_xlabel("Time (s)")
-    ax.set_ylabel("ID / Count")
+    ax.set_ylabel("Matched ID")
     ax.set_yticks([0, 1, 2, 3])
-    ax.set_title("Armor Switching & Single/Double Observations")
+    ax.set_title("Armor ID Switching (Single-Armor Observation)")
     ax.legend(fontsize=8)
     ax.grid(True, alpha=0.3)
 
