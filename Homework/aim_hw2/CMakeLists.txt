@@ -18,10 +18,12 @@ find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc calib3d objdetect)
 
 include_directories(
   include
   ${EIGEN3_INCLUDE_DIRS}
+  ${OpenCV_INCLUDE_DIRS}
 )
 
 set(AIM_HW2_DEPS
@@ -35,11 +37,11 @@ set(AIM_HW2_DEPS
 )
 
 add_executable(sim_publisher_node src/sim_publisher_node.cpp)
-target_link_libraries(sim_publisher_node Eigen3::Eigen)
+target_link_libraries(sim_publisher_node Eigen3::Eigen ${OpenCV_LIBS})
 ament_target_dependencies(sim_publisher_node ${AIM_HW2_DEPS})
 
 add_executable(auto_aim_node src/auto_aim_node.cpp)
-target_link_libraries(auto_aim_node Eigen3::Eigen)
+target_link_libraries(auto_aim_node Eigen3::Eigen ${OpenCV_LIBS})
 ament_target_dependencies(auto_aim_node ${AIM_HW2_DEPS})
 
 install(TARGETS sim_publisher_node auto_aim_node
