@@ -1,0 +1,63 @@
+# ==============================================================================
+# Nav L3 轨迹规划 RViz2 演示配置（已精简为最小必需参数，其余均采用 Nav2 默认值）
+# 重点看下面 3、4 两块：smoother_server（空间平滑）和 velocity_smoother（速度限幅）
+# ==============================================================================
+
+# 1. 全局规划器（仅作演示上游，用来生成带锯齿的原始路径，了解即可）
+planner_server:
+  ros__parameters:
+    planner_plugins: ["RawAStar"]             # 插件别名（可自定义）
+    RawAStar:
+      plugin: "nav2_smac_planner::SmacPlanner2D"
+      downsample_costmap: true                # 降采样地图网格（故意放大锯齿方便肉眼观察）
+      downsampling_factor: 2                  # 5 cm -> 10 cm 网格
+      smoother:
+        max_iterations: 0                     # 关闭规划器自带平滑，保留原始 45°/90° 锯齿
+
+# 2. 全局代价地图（Nav T2 已学过：给规划器避障，并自动提供给 smoother_server 做防撞检查）
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      global_frame: map                       # 地图参考坐标系
+      robot_base_frame: base_link             # 机器人底盘坐标系
+      resolution: 0.05                        # 栅格分辨率 5 cm
+      robot_radius: 0.25                      # 机器人半径 0.25 m
+      plugins: ["static_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true   # 持久态订阅 /map（晚启动也能拿到静态地图）
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.55                # 障碍物向外膨胀 0.55 m 安全区
+        cost_scaling_factor: 3.0              # 代价衰减陡峭度（越大衰减越快）
+
+# 3. 【本节核心】Smoother Server：对整条几何路径做空间平滑（同时挂 2 个插件对比）
+smoother_server:
+  ros__parameters:
+    # 声明 2 个插件别名（碰撞检查默认自动订阅 global_costmap，无需额外填话题名）
+    smoother_plugins: ["simple_smoother", "constrained_smoother"]
+
+    # 插件 A：SimpleSmoother（迭代把折角拉圆，撞墙自动回退）
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      w_data: 0.08                            # 保真权重：越大越死贴原折线
+      w_smooth: 0.55                          # 平滑权重：越大拐角磨得越圆
+
+    # 插件 B：ConstrainedSmoother（磨圆的同时限制最小转弯半径，并主动远离墙角高代价区）
+    constrained_smoother:
+      plugin: "nav2_constrained_smoother/ConstrainedSmoother"
+      reversing_enabled: false                # 禁止倒车折返尖点，保证全程正向圆滑
+      minimum_turning_radius: 0.85            # 最小转弯半径 (m)
+      w_smooth: 2000000.0                     # 平滑权重（官方默认值，因平滑项是毫米级平方故数值偏大）
+      w_curve: 30.0                           # 转弯半径超限惩罚权重
+      w_cost: 0.15                            # 代价地图避障权重（越大越主动远离墙角）
+
+# 4. 【本节核心】Velocity Smoother：独立 Lifecycle 节点，对底层速度指令施加梯形加减速限幅
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 25.0                 # 平滑输出频率 (Hz)
+    feedback: "OPEN_LOOP"                     # 开环模式：基于上一拍下发速度按加速度积分限幅
+    max_velocity: [1.2, 0.0, 2.0]             # 最大速度上限 [vx, vy, wz] (m/s, m/s, rad/s)
+    min_velocity: [-0.5, 0.0, -2.0]           # 最小速度下限（负值表示允许倒车/反向转）
+    max_accel: [0.6, 0.0, 2.0]                # 最大加速度上限 [ax, ay, awz]（刻意设小方便看清缓启动）
+    max_decel: [-0.6, 0.0, -2.0]              # 最大减速度上限（负值，越大刹停越猛）

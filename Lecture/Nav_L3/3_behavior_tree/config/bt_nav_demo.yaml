@@ -1,0 +1,145 @@
+# ==============================================================================
+# Nav L3 完整 Nav2 导航栈配置（由 BT Navigator 统一编排）：
+#   上层 sentry_bt_node (sentry_bt.xml)
+#     --[/navigate_to_pose]--> 下层 bt_navigator (Nav2 官方内置行为树)
+#       -> planner_server -> controller_server -> velocity_smoother -> /cmd_vel
+#       （若切换到带恢复的内置树，失败时由 behavior_server 执行脱困）
+# ==============================================================================
+
+# 1. 【本节核心】BT Navigator：下层导航编排器，接收 /navigate_to_pose 并运行 Nav2 官方内置行为树
+bt_navigator:
+  ros__parameters:
+    global_frame: map                         # 全局参考坐标系
+    robot_base_frame: base_link               # 机器人本体坐标系
+    odom_topic: /odom                         # 里程计话题
+    bt_loop_duration: 10                      # 下层行为树每次 tick 周期 10 ms (100 Hz)
+    default_server_timeout: 20                # 调用底层 Action Server 的默认超时 (ms)
+    wait_for_service_timeout: 1000            # 等待底层服务上线的超时 (ms)
+    navigators: ["navigate_to_pose"]          # 注册单点导航器插件
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+    error_code_names:                         # 对应内置行为树中规划/控制节点的错误码黑板键
+      - compute_path_error_code
+      - follow_path_error_code
+    # default_nav_to_pose_bt_xml 由 launch 动态指向 Nav2 官方内置行为树，无需手写下层 XML
+
+# 2. 全局规划器（Nav T2 已学：A* 全局路径规划）
+planner_server:
+  ros__parameters:
+    planner_plugins: ["GridBased"]            # 名称须与官方行为树中 default_planner="GridBased" 一致
+    GridBased:
+      plugin: "nav2_navfn_planner::NavfnPlanner"
+      use_astar: true                         # 使用 A* 启发式搜索（比 Dijkstra 更快）
+      allow_unknown: true                     # 允许穿过未知栅格
+
+# 3. 局部控制器（Nav T3 3.1：Regulated Pure Pursuit 纯追踪闭环跟踪全局路径）
+controller_server:
+  ros__parameters:
+    controller_frequency: 20.0                # 闭环控制频率 20 Hz（每 50 ms 算一次速度指令）
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]        # 名称须与官方行为树中 default_controller="FollowPath" 一致
+
+    # 进度检查器：10 s 内位移不足 0.2 m 判定卡死
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.2
+      movement_time_allowance: 10.0
+
+    # 到点检查器：距终点 < 0.20 m 判定到达（放宽终点朝向容差以便快速完成演示）
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.20
+      yaw_goal_tolerance: 3.14
+
+    # RPP 控制器插件：纯追踪 + 速度缩放前视距离 + 急弯降速
+    FollowPath:
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 1.0                 # 期望巡航线速度 (m/s)
+      lookahead_dist: 0.65                    # 基础前视距离 L (m)
+      use_velocity_scaled_lookahead_dist: true # 开启速度缩放前视距离 L = clip(v * T, L_min, L_max)
+      lookahead_time: 0.65                    # 速度缩放系数 T (s)
+      min_lookahead_dist: 0.55                # 最小前视距离 L_min (m)
+      max_lookahead_dist: 1.0                 # 最大前视距离 L_max (m)
+      use_regulated_linear_velocity_scaling: true # 开启急弯自动降速（按曲率限速）
+      regulated_linear_scaling_min_radius: 0.9    # 转弯半径小于 0.9 m 时开始压低线速度
+      regulated_linear_scaling_min_speed: 0.30    # 弯道降速下限 (m/s)，避免降到停死
+      use_rotate_to_heading: true             # 起点或掉头时车头偏太多，先原地转向再加速
+      rotate_to_heading_angular_vel: 1.8      # 原地转向角速度 (rad/s)
+      rotate_to_heading_min_angle: 0.75       # 偏差超过 0.75 rad (~43°) 触发原地转向
+      max_angular_accel: 6.0                  # 最大角加速度 (rad/s²)
+      use_collision_detection: true           # 开启前视碰撞检测
+      max_allowed_time_to_collision_up_to_carrot: 0.6
+
+# 4. 速度平滑器（Nav T3 2.3：对 /cmd_vel_nav 施加梯形加减速限幅，输出 /cmd_vel）
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0                 # 速度平滑输出频率 20 Hz
+    scale_velocities: false                   # 独立限幅线/角速度，避免角速度限幅反向压低线速度导致前视距离骤缩
+    feedback: "OPEN_LOOP"                     # 开环模式（基于上一拍输出积分限幅）
+    max_velocity: [1.0, 0.0, 2.0]             # 最大速度 [vx, vy, wz]
+    min_velocity: [-0.3, 0.0, -2.0]           # 最小速度
+    max_accel: [1.0, 0.0, 8.0]                # 最大加速度 [ax, ay, alpha]
+    max_decel: [-1.0, 0.0, -8.0]              # 最大减速度
+
+# 5. 恢复行为服务器（提供 Spin / BackUp / Wait 脱困动作，切换带恢复的内置树时自动调用）
+behavior_server:
+  ros__parameters:
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0                     # 脱困动作控制周期 10 Hz
+    behavior_plugins: ["spin", "backup", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"          # 原地旋转脱困
+    backup:
+      plugin: "nav2_behaviors::BackUp"        # 短距离倒车脱困
+    wait:
+      plugin: "nav2_behaviors::Wait"          # 原地等待动态障碍让路
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_link
+    transform_tolerance: 0.1                  # TF 容忍延迟 (s)
+    max_rotational_vel: 1.0                   # 脱困最大角速度 (rad/s)
+    min_rotational_vel: 0.4                   # 脱困最小角速度 (rad/s)
+    rotational_acc_lim: 3.2                   # 脱困角加速度上限 (rad/s²)
+
+# 6. 全局 / 局部代价地图（Nav T2 已学）
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      global_frame: map
+      robot_base_frame: base_link
+      resolution: 0.05                        # 栅格分辨率 5 cm
+      robot_radius: 0.25                      # 机器人碰撞半径 0.25 m
+      plugins: ["static_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true   # 匹配 map_server 的 Transient Local QoS
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.55                # 障碍物膨胀半径 (m)
+        cost_scaling_factor: 3.0              # 代价衰减系数（越大衰减越陡）
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      global_frame: odom                      # 局部代价地图跟随里程计滚动
+      robot_base_frame: base_link
+      update_frequency: 5.0                   # 代价地图更新频率 5 Hz
+      publish_frequency: 2.0                  # 可视化发布频率 2 Hz
+      rolling_window: true                    # 开启随车滚动窗口
+      width: 6                                # 局部窗口宽度 6 m
+      height: 6                               # 局部窗口高度 6 m
+      resolution: 0.05
+      robot_radius: 0.25
+      plugins: ["static_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.55
+        cost_scaling_factor: 3.0

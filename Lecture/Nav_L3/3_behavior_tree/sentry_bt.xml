@@ -1,0 +1,38 @@
+<!-- ==========================================================================
+     上层行为树：哨兵战术决策树（BehaviorTree.CPP v4）
+     优先级从高到低：残血回补给  >  前往 RViz2 目标点  >  默认往返巡逻
+     ========================================================================== -->
+
+<!-- BTCPP_format="4" 指定 BT.CPP v4 语法；main_tree_to_execute 指定入口树 ID -->
+<root BTCPP_format="4" main_tree_to_execute="SentryMain">
+  <BehaviorTree ID="SentryMain">
+
+    <!-- ReactiveFallback（反应式选择节点）：
+         每次 tick（10 Hz）都会从上到下重新检查高优先级分支！
+         一旦上方某个分支的条件变为 SUCCESS，会立刻向下方正在 RUNNING 的分支
+         发出抢占中止（触发 GoToPose::onHalted() 取消旧导航），马上切到高优先级任务。 -->
+    <ReactiveFallback>
+
+      <!-- 分支 1（最高优先级）：残血回补给
+           {low_hp} 带花括号表示绑定到黑板（Blackboard）的 "low_hp" 键，
+           由 sentry_bt_node.cpp 每拍根据 /low_hp 话题写入。 -->
+      <Sequence>
+        <LowHP low="{low_hp}"/>
+        <GoToPose x="0.0" y="0.0" label="补给点"/>
+      </Sequence>
+
+      <!-- 分支 2（次优先级）：前往手动目标点（RViz2 2D Goal Pose）
+           用 ReactiveSequence 持续检查 HasGoal：只要有新目标，就把坐标写入黑板
+           {goal_x} / {goal_y}，传给右侧的 GoToPose 派发给下层 Nav2。 -->
+      <ReactiveSequence>
+        <HasGoal goal_x="{goal_x}" goal_y="{goal_y}"/>
+        <GoToPose x="{goal_x}" y="{goal_y}" label="目标点"/>
+      </ReactiveSequence>
+
+      <!-- 分支 3（最低优先级兜底）：默认往返巡逻
+           既不残血也没有手动目标时执行，从黑板 {patrol_x} / {patrol_y} 读取当前巡逻点。 -->
+      <GoToPose x="{patrol_x}" y="{patrol_y}" label="巡逻点"/>
+
+    </ReactiveFallback>
+  </BehaviorTree>
+</root>
