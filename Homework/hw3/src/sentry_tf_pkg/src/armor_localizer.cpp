@@ -15,7 +15,7 @@ ArmorLocalizer::ArmorLocalizer() : Node("armor_localizer")
     armor_sub_ = this->create_subscription<geometry_msgs::msg::PointStamped>(
         "/armor/in_camera", 10, std::bind(&ArmorLocalizer::armorCallback, this, std::placeholders::_1));
     joint_sub_ = this->create_subscription<sensor_msgs::msg::JointState>(
-        "/joint/states", 10, std::bind(&ArmorLocalizer::jointStateCallback, this, std::placeholders::_1));
+        "/joint_states", 10, std::bind(&ArmorLocalizer::jointStateCallback, this, std::placeholders::_1));
     world_pub_ = this->create_publisher<geometry_msgs::msg::PointStamped>("/armor/in_world", 10);
     marker_pub_ = this->create_publisher<visualization_msgs::msg::Marker>("/armor/marker", 10);
 
