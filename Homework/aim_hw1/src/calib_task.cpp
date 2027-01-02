@@ -74,6 +74,17 @@ int main(int argc, char** argv)
             sample_distorted = img.clone();
         }
         // 在此补全灰度转换、findChessboardCorners、cornerSubPix 与结果存入...
+        cv::Mat gray;
+        cv::cvtColor(img, gray, cv::COLOR_BGR2GRAY);
+        std::vector<cv::Point2f> corners;
+        if (!cv::findChessboardCorners(gray, board_size, corners)) {
+            std::cout << "[Warn] 没找到棋盘格: " << buf << "\n";
+            continue;
+        }
+        cv::cornerSubPix(gray, corners, cv::Size(11, 11), cv::Size(-1, -1),
+                         cv::TermCriteria(cv::TermCriteria::EPS + cv::TermCriteria::MAX_ITER, 30, 0.001));
+        object_points.push_back(obj_template);
+        image_points.push_back(corners);
     }
 
     std::cout << "[Info] 成功检测到棋盘格的图像数：" << image_points.size()
@@ -93,6 +104,11 @@ int main(int argc, char** argv)
     double rms = 999.0;
     if (image_points.size() >= 3) {
         // 在此调用 cv::calibrateCamera(...) 更新 K, D, rms...
+        std::vector<cv::Mat> rvecs, tvecs;   // 每张图的棋盘格位姿, 这里用不到
+        rms = cv::calibrateCamera(object_points, image_points, image_size, K, D, rvecs, tvecs);
+
+        cv::FileStorage fs("output/calib_result.yaml", cv::FileStorage::WRITE);
+        fs << "camera_matrix" << K << "distortion_coefficients" << D << "rms" << rms;
     }
 
     std::cout << std::fixed << std::setprecision(4);
@@ -110,8 +126,9 @@ int main(int argc, char** argv)
     //   先用 cv::initUndistortRectifyMap(K, D, cv::Mat(), K, image_size, CV_16SC2, map1, map2)
     //   预计算映射表，再用 cv::remap(sample_distorted, undistorted, map1, map2, cv::INTER_LINEAR)。
     // ------------------------------------------------------------------------
-    cv::Mat undistorted = sample_distorted.clone();
     // 在此调用 cv::undistort(sample_distorted, undistorted, K, D); 更新 undistorted...
+    cv::Mat undistorted;
+    cv::undistort(sample_distorted, undistorted, K, D);
 
     // 拼出「左：原图（明显桶形弯曲） | 右：去畸变后（棋盘格边缘笔直）」对比图并保存
     cv::Mat left_vis = sample_distorted.clone();

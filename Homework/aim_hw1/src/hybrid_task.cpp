@@ -94,10 +94,26 @@ static LocalLightbar extractLightbarFromRect(const cv::RotatedRect& rr, const cv
 // ----------------------------------------------------------------------------
 static cv::Rect computeSafeRoi(const ArmorDetection& det, const cv::Size& frame_size)
 {
-    (void)det;
-    (void)frame_size;
     // 在此补全安全 ROI 计算并返回...
-    return cv::Rect();
+    cv::Rect box = cv::boundingRect(std::vector<cv::Point2f>(det.points.begin(), det.points.end()));
+    int pad_x = std::max(12, int(0.35 * box.width));
+    int pad_y = std::max(12, int(0.45 * box.height));
+    cv::Rect roi(box.x - pad_x, box.y - pad_y, box.width + 2 * pad_x, box.height + 2 * pad_y);
+    return roi & cv::Rect(0, 0, frame_size.width, frame_size.height);
+}
+
+// 找离mid最近的灯条, 太远的不要, 找不到返回-1
+static int nearestBar(const std::vector<LocalLightbar>& bars, const cv::Point2f& mid, float max_dist)
+{
+    int best = -1;
+    for (size_t i = 0; i < bars.size(); i++) {
+        float dist = cv::norm(bars[i].center - mid);
+        if (dist < max_dist) {
+            max_dist = dist;
+            best = i;
+        }
+    }
+    return best;
 }
 
 // ----------------------------------------------------------------------------
@@ -125,16 +141,51 @@ static cv::Rect computeSafeRoi(const ArmorDetection& det, const cv::Size& frame_
 // ----------------------------------------------------------------------------
 static RefinedArmor refineArmorInRoi(const cv::Mat& undist_frame, const ArmorDetection& det)
 {
+    // 默认用YOLO的点
     RefinedArmor out;
     out.raw = det;
     out.refined = det.points;
     out.roi_rect = computeSafeRoi(det, undist_frame.size());
     out.is_refined = false;
     out.mean_shift_px = 0.0f;
+    if (out.roi_rect.empty()) return out;
 
     // 在此补全 ROI 内传统灯条端点精修与失败兜底逻辑...
-    (void)extractLightbarFromRect;
+    cv::Mat gray, bin;
+    cv::cvtColor(undist_frame(out.roi_rect), gray, cv::COLOR_BGR2GRAY);
+    double max_val = 0;
+    cv::minMaxLoc(gray, nullptr, &max_val);
+    cv::threshold(gray, bin, std::max(110.0, max_val * 0.68), 255, cv::THRESH_BINARY);
+
+    std::vector<std::vector<cv::Point>> contours;
+    cv::findContours(bin, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_NONE);
+    std::vector<LocalLightbar> bars;
+    for (const auto& c : contours) {
+        if (cv::contourArea(c) < 12) continue;
+        LocalLightbar lb = extractLightbarFromRect(cv::minAreaRect(c), out.roi_rect.tl());
+        if (lb.length < 4 || lb.width / lb.length >= 0.75) continue;
+        bars.push_back(lb);
+    }
+
+    const auto& p = det.points;
+    cv::Point2f l_mid = 0.5f * (p[0] + p[3]);
+    cv::Point2f r_mid = 0.5f * (p[1] + p[2]);
+    float armor_w = cv::norm(r_mid - l_mid);
+    float max_dist = std::max(14.0f, 0.35f * armor_w);
+    int l = nearestBar(bars, l_mid, max_dist);
+    int r = nearestBar(bars, r_mid, max_dist);
+    if (l < 0 || r < 0 || l == r) return out;
+    if (bars[l].center.x >= bars[r].center.x) return out;
+
+    out.refined = {bars[l].top, bars[r].top, bars[r].bottom, bars[l].bottom};
+    out.is_refined = true;
+    for (int i = 0; i < 4; i++) out.mean_shift_px += cv::norm(out.refined[i] - p[i]) / 4;
     return out;
+}
+
+static void drawQuad(cv::Mat& img, const std::array<cv::Point2f, 4>& p, const cv::Scalar& color, int thick)
+{
+    for (int i = 0; i < 4; i++) cv::line(img, p[i], p[(i + 1) % 4], color, thick);
 }
 
 // ----------------------------------------------------------------------------
@@ -152,13 +203,37 @@ static RefinedArmor refineArmorInRoi(const cv::Mat& undist_frame, const ArmorDet
 static void drawComparisonAndZoom(cv::Mat& canvas, const cv::Mat& clean_undist,
                                   const std::vector<RefinedArmor>& armors)
 {
-    (void)clean_undist;
+    const cv::Scalar yellow(0, 220, 255), green(60, 255, 100);
+    const RefinedArmor* best = nullptr;
     for (const auto& r : armors) {
-        for (int i = 0; i < 4; ++i) {
-            cv::line(canvas, r.raw.points[i], r.raw.points[(i + 1) % 4], {0, 220, 255}, 1);
+        drawQuad(canvas, r.raw.points, yellow, 1);
+        if (r.is_refined) {
+            drawQuad(canvas, r.refined, green, 2);
+            for (int i = 0; i < 4; i++) {
+                cv::circle(canvas, r.refined[i], 3, green, -1);
+                cv::putText(canvas, std::to_string(i), r.refined[i] + cv::Point2f(5, -5),
+                            cv::FONT_HERSHEY_SIMPLEX, 0.5, green, 1);
+            }
         }
+        if (!r.roi_rect.empty() && (!best || r.raw.confidence > best->raw.confidence)) best = &r;
     }
     // 在此补全精修绿框绘制与右上角 4x 局部放大镜视窗...
+    if (!best) return;
+
+    // 放大右上角点附近80x60
+    const int k = 4, w = 80, h = 60;
+    cv::Point c = best->refined[1];
+    cv::Rect area(std::clamp(c.x - w / 2, 0, canvas.cols - w), std::clamp(c.y - h / 2, 0, canvas.rows - h), w, h);
+    cv::Mat zoom;
+    cv::resize(clean_undist(area), zoom, cv::Size(), k, k, cv::INTER_NEAREST);
+    auto toZoom = [&](std::array<cv::Point2f, 4> p) {
+        for (auto& q : p) q = (q - cv::Point2f(area.tl())) * k + cv::Point2f(k / 2, k / 2);
+        return p;
+    };
+    drawQuad(zoom, toZoom(best->raw.points), yellow, 1);
+    if (best->is_refined) drawQuad(zoom, toZoom(best->refined), green, 2);
+    cv::rectangle(zoom, cv::Rect(0, 0, zoom.cols, zoom.rows), {255, 255, 255}, 2);
+    zoom.copyTo(canvas(cv::Rect(canvas.cols - zoom.cols - 10, 10, zoom.cols, zoom.rows)));
 }
 
 int main(int argc, char** argv)
@@ -203,6 +278,9 @@ int main(int argc, char** argv)
     // （Bonus 进阶提速：如需用查表去畸变，可在此处循环外预计算 map1/map2：
     //   cv::Mat map1, map2;
     //   cv::initUndistortRectifyMap(K, D, cv::Mat(), K, frame_size, CV_16SC2, map1, map2); ）
+    // 算一次就行
+    cv::Mat map1, map2;
+    cv::initUndistortRectifyMap(K, D, cv::Mat(), K, frame_size, CV_16SC2, map1, map2);
     bool undistort_ok = false;
 
     YoloDetector detector(model_path, 0.75f, 0.45f, "CPU");
@@ -230,8 +308,8 @@ int main(int argc, char** argv)
         // Bonus 进阶提速（避免每帧重复算映射表）：
         //   在 while 外预计算 map1/map2，此处改为 cv::remap(raw, undist, map1, map2, cv::INTER_LINEAR);
         // --------------------------------------------------------------------
-        undist = raw.clone();
         // 在此调用 cv::undistort(raw, undist, K, D); ...
+        cv::remap(raw, undist, map1, map2, cv::INTER_LINEAR);
 
         if (frame_cnt == 1) {
             double diff_mean = cv::mean(cv::abs(raw - undist))[0];
