@@ -70,8 +70,9 @@ void MpcSolver::computeDynamics(
   // ==========================================================================
   // TODO(学生) 任务 1：填写系统模型。
   //
-  // 状态 x = [p_x, p_y, theta, v_x^W, v_y^W, omega]^T，
-  // 控制 u = [a_x^W, a_y^W, alpha]^T，采样周期 dt = config_.dt。
+  // 状态(p_x, p_y, theta, v_x^W, v_y^W, omega);
+  // 控制(a_x^W, a_y^W, alpha);
+  // 采样周期 dt = config_.dt
   // 离散模型 x_{k+1} = A x_k + B u_k 的方程是：
   //
   //   p_{x,k+1} = p_{x,k} + v_{x,k}^{W} * dt + 0.5 * a_{x,k}^{W} * dt^2
@@ -86,8 +87,21 @@ void MpcSolver::computeDynamics(
   // ==========================================================================
   // 下面的占位实现让助教提供的代码在未完成时也能编译，但没有实现模型。
   (void)config_;
+  auto dt = config_.dt;
   A.setIdentity();
   B.setZero();
+  const double half_dt2 = 0.5 * dt * dt;
+
+  A(0, 3) = dt;
+  A(1, 4) = dt;
+  A(2, 5) = dt;
+  
+  B(0, 0) = half_dt2;
+  B(1, 1) = half_dt2;
+  B(2, 2) = half_dt2;
+  B(3, 0) = dt;
+  B(4, 1) = dt;
+  B(5, 2) = dt;
 }
 
 bool MpcSolver::solve(

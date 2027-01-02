@@ -88,10 +88,42 @@ void MpcController::configure(
   // 轨迹跟踪效果调整。参数声明/读取完成后，下面的校验和 solver_ 构造会
   // 使用 config_。
   // ==========================================================================
+  // 用插件名作为参数前缀，例如 FollowPath.horizon。
+  
+  const std::string prefix = plugin_name_ + ".";
+  nav2_util::declare_parameter_if_not_declared(node, prefix + "horizon", rclcpp::ParameterValue(config_.horizon));
+  const auto horizon = node->get_parameter(prefix + "horizon").as_int();
 
-  if (config_.horizon < 1) {
-    throw std::runtime_error("MPC horizon must be at least 1");
+  if (horizon < 1 || horizon > std::numeric_limits<int>::max()) {
+    throw std::runtime_error("MPC horizon must be a positive int");
   }
+  config_.horizon = static_cast<int>(horizon);
+
+  // 其余参数均为 double，未在 YAML 中指定时使用 MpcConfig 的默认值。
+  const auto read_double = [&node, &prefix](const std::string & key, double & value) {
+      const std::string parameter_name = prefix + key;
+      nav2_util::declare_parameter_if_not_declared(
+        node, parameter_name, rclcpp::ParameterValue(value));
+      value = node->get_parameter(parameter_name).as_double();
+    };
+
+  read_double("dt", config_.dt);
+  read_double("desired_linear_vel", config_.desired_linear_vel);
+  read_double("max_linear_velocity", config_.max_linear_velocity);
+  read_double("max_angular_velocity", config_.max_angular_velocity);
+  read_double("max_linear_acceleration", config_.max_linear_acceleration);
+  read_double("max_angular_acceleration", config_.max_angular_acceleration);
+
+  read_double("q_x", config_.q_x);
+  read_double("q_y", config_.q_y);
+  read_double("q_theta", config_.q_theta);
+  read_double("q_vx", config_.q_vx);
+  read_double("q_vy", config_.q_vy);
+  read_double("q_omega", config_.q_omega);
+  read_double("r_ax", config_.r_ax);
+  read_double("r_ay", config_.r_ay);
+  read_double("r_alpha", config_.r_alpha);
+
   if (config_.dt <= 0.0) {
     throw std::runtime_error("MPC dt must be positive");
   }
@@ -144,7 +176,13 @@ void MpcController::setPlan(const nav_msgs::msg::Path & path)
   // computeVelocityCommands() 中反复使用。请保存 path 到 path_；路径为空时
   // 打印警告并清空旧路径。路径和机器人位姿都使用 map 坐标系。
   // ==========================================================================
-  (void)path;
+  if (path.poses.empty()) {
+    RCLCPP_WARN(logger_, "Received an empty path.");
+    path_.poses.clear();
+    return;
+  }
+  
+  path_ = path;
 }
 
 geometry_msgs::msg::TwistStamped MpcController::computeVelocityCommands(
@@ -170,15 +208,55 @@ geometry_msgs::msg::TwistStamped MpcController::computeVelocityCommands(
   //      geometry_msgs::msg::TwistStamped 并返回。header.frame_id 可以用
   //      costmap_ros_->getBaseFrameID()，header.stamp 用 clock_->now()。
   // ==========================================================================
+  if (path_.poses.empty()) {
+    throw nav2_core::InvalidPath("Empty path");
+  }
+  if (!solver_){
+    throw nav2_core::NoValidControl("Solver unavailable");
+  }
 
-  // 占位实现：先返回零速度，保证 controller_server 不会因为空实现崩溃。
-  // 完成上面的步骤后删除下面的占位代码。
+  double yaw = yawFromQuaternion(pose.pose.orientation);
+  Eigen::Matrix3d t_body_world = Eigen::Matrix3d::Identity();
+  t_body_world(0, 0) = cos(yaw);
+  t_body_world(0, 1) = -sin(yaw);
+  t_body_world(1, 0) = sin(yaw);
+  t_body_world(1, 1) = cos(yaw);
+  
+  Eigen::Vector3d body_velocity(
+    velocity.linear.x,
+    velocity.linear.y,
+    velocity.angular.z
+  );
+  Eigen::Vector3d world_velocity = t_body_world * body_velocity;
+
+  StateVector current_state;
+  current_state <<
+    pose.pose.position.x,
+    pose.pose.position.y,
+    yaw,
+    world_velocity;
+  
+  std::vector<StateVector> reference_states;
+  std::vector<ControlVector> reference_controls;
+  Eigen::Vector3d command_world;
+
+  if(!buildReference(path_, current_state, reference_states, reference_controls)){
+    throw nav2_core::InvalidPath("Cannot build reference");
+  }
+
+  double solve_time = 0.0;
+  if(!solver_->solve(current_state, reference_states, reference_controls, command_world, solve_time)){
+    throw nav2_core::NoValidControl("MPC solve failed");
+  }
+
+  Eigen::Vector3d command_body = t_body_world.transpose() * command_world;
+
   geometry_msgs::msg::TwistStamped command;
   command.header.stamp = clock_->now();
   command.header.frame_id = costmap_ros_->getBaseFrameID();
-  command.twist.linear.x = 0.0;
-  command.twist.linear.y = 0.0;
-  command.twist.angular.z = 0.0;
+  command.twist.linear.x = command_body[0];
+  command.twist.linear.y = command_body[1];
+  command.twist.angular.z = command_body[2];
   return command;
 }
 
@@ -192,7 +270,17 @@ void MpcController::setSpeedLimit(const double & speed_limit, const bool & perce
   // （solver_->setConfig(config_)）。不要超过 config_.max_linear_velocity。
   // ==========================================================================
   (void)speed_limit;
-  (void)percentage;
+  if(speed_limit == 0.0){
+    config_.desired_linear_vel = base_desired_linear_vel_;
+  }
+  else{
+    double velocity = percentage ? config_.max_linear_velocity * speed_limit / 100 : speed_limit;
+    config_.desired_linear_vel = std::clamp(velocity, 0.0, config_.desired_linear_vel);
+  }
+
+  if(solver_){
+    solver_->setConfig(config_);
+  }
 }
 
 bool MpcController::buildReference(
