@@ -8,7 +8,7 @@
 namespace hw4 {
 
 struct MPCConfig {
-  int N = 4;             // 预测步数（Receding Horizon 长度）
+  int N = 20;             // 预测步数（Receding Horizon 长度）
   double dt = 0.1;        // 单步时间间隔 (s)
   double q_pos = 10.0;    // 位置误差权重 Q_p
   double q_vel = 5.0;     // 速度误差权重 Q_v
