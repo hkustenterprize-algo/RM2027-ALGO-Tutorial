@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+﻿cmake_minimum_required(VERSION 3.16)
 project(hik_camera)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -37,10 +37,8 @@ target_include_directories(hik_camera_node PRIVATE
 target_link_libraries(hik_camera_node
   ${MVS_LIBRARY}
   ${OpenCV_LIBS}
-)
-ament_target_dependencies(hik_camera_node
-  rclcpp
-  sensor_msgs
+  ${rclcpp_TARGETS}
+  ${sensor_msgs_TARGETS}
 )
 
 # 写入 RPATH，确保 ros2 run / ros2 launch 运行时能直接找到 MVS 动态库

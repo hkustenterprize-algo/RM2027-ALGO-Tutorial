@@ -315,6 +315,8 @@ int main(int argc, char** argv)
     double shift_sum = 0.0;
 
     cv::Mat raw, undist;
+    cv::Mat map1,map2;
+    cv::initUndistortRectifyMap(K,D,cv::Mat(),K,frame_size,CV_16SC2,map1,map2);
     while (cap.read(raw) && frame_cnt < max_frames) {
         ++frame_cnt;
         // --------------------------------------------------------------------
@@ -328,7 +330,17 @@ int main(int argc, char** argv)
         // --------------------------------------------------------------------
         undist = raw.clone();
         // 在此调用 cv::undistort(raw, undist, K, D); ...
+        auto t0=std::chrono::steady_clock::now();
         cv::undistort(raw,undist,K,D);
+        auto t1=std::chrono::steady_clock::now();
+        cv::remap(raw,undist,map1,map2,cv::INTER_LINEAR);
+        auto t2=std::chrono::steady_clock::now();
+
+        double du1=std::chrono::duration<double,std::milli>(t1-t0).count();
+        double du2=std::chrono::duration<double,std::milli>(t2-t1).count();
+
+        printf("initial:%lf,now:%lf\n",du1,du2);
+
         if (frame_cnt == 1) {
             double diff_mean = cv::mean(cv::abs(raw - undist))[0];
             undistort_ok = (diff_mean > 2.0);
