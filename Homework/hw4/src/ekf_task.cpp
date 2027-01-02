@@ -18,8 +18,10 @@ using Mat5 = Eigen::Matrix<double, 5, 5>;
 //   x_next(4) = omega
 Vec5 predictState(const Vec5& x, double dt) {
   Vec5 x_next = x;
-  (void)dt;
   // TODO: 在此填写你的实现
+  x_next(0) += x(2) * std::cos(x(3)) * dt;
+  x_next(1) += x(2) * std::sin(x(3)) * dt;
+  x_next(3) += x(4) * dt;
   return x_next;
 }
 
@@ -28,9 +30,14 @@ Vec5 predictState(const Vec5& x, double dt) {
 //   F(0, 2), F(0, 3), F(1, 2), F(1, 3), F(3, 4)
 Mat5 computeJacobianF(const Vec5& x, double dt) {
   Mat5 F = Mat5::Identity();
-  (void)x;
-  (void)dt;
   // TODO: 在此填写你的实现
+  double v = x(2);
+  double c = std::cos(x(3)), s = std::sin(x(3));
+  F(0, 2) = c * dt;
+  F(0, 3) = -v * s * dt;
+  F(1, 2) = s * dt;
+  F(1, 3) = v * c * dt;
+  F(3, 4) = dt;
   return F;
 }
 

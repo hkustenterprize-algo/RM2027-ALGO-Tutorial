@@ -52,9 +52,16 @@ int main(int argc, char** argv) {
     //      x_ref[j] = Eigen::Vector2d(p_ref_j, v_ref_j);
     // 2. 调用 solver.solve(x_cur, x_ref, u_prev) 求出未来 N 步最优加速度序列 u_seq
     // 3. 体现 Receding Horizon：只取第一步 u_seq(0) 并用 std::clamp 限幅到 [-cfg.a_max, cfg.a_max] 赋给 u0
-    double u0 = 0.0;
-    (void)solver;
     // TODO: 在此填写你的实现
+    std::vector<Eigen::Vector2d> x_ref(cfg.N);
+    for (int j = 0; j < cfg.N; ++j) {
+      double tf = (k + j + 1) * cfg.dt;
+      x_ref[j](0) = std::min(p_target, v_cruise * tf);
+      x_ref[j](1) = tf < 1.75 ? v_cruise : 0.0;
+    }
+    Eigen::VectorXd u_seq = solver.solve(x_cur, x_ref, u_prev);
+    // 只用第一个, 下一拍重新算
+    double u0 = std::clamp(u_seq(0), -cfg.a_max, cfg.a_max);
 
     ofs << std::fixed << std::setprecision(4)
         << t << "," << x_cur(0) << "," << x_cur(1) << "," << u0 << "," << p_ref_now << "\n";
