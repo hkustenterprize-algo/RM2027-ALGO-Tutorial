@@ -1,0 +1,106 @@
+<?xml version="1.0"?>
+<robot name="rm_offset_gimbal">
+
+  <material name="dark_chassis">
+    <color rgba="0.14 0.16 0.20 1.0"/>
+  </material>
+  <material name="gunmetal">
+    <color rgba="0.28 0.31 0.37 1.0"/>
+  </material>
+  <material name="silver_alloy">
+    <color rgba="0.72 0.76 0.82 1.0"/>
+  </material>
+  <material name="neon_cyan">
+    <color rgba="0.0 0.88 1.0 1.0"/>
+  </material>
+  <material name="amber_accent">
+    <color rgba="1.0 0.68 0.12 1.0"/>
+  </material>
+
+  <!-- World / Gimbal Odometry Base -->
+  <link name="gimbal_odom">
+    <visual>
+      <origin xyz="0 0 0.04" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.22" length="0.08"/></geometry>
+      <material name="dark_chassis"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.085" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.19" length="0.015"/></geometry>
+      <material name="neon_cyan"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.165" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.11" length="0.15"/></geometry>
+      <material name="gunmetal"/>
+    </visual>
+  </link>
+
+  <!-- Yaw Joint: gimbal_odom -> gimbal_yaw_link (Z-axis revolute) -->
+  <joint name="gimbal_yaw_joint" type="revolute">
+    <parent link="gimbal_odom"/>
+    <child link="gimbal_yaw_link"/>
+    <origin xyz="0 0 0.25" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265" upper="3.14159265" effort="20.0" velocity="10.0"/>
+  </joint>
+
+  <!-- Yaw Turret Link with Lateral Offset Arm (+Y = 0.10 m) -->
+  <link name="gimbal_yaw_link">
+    <visual>
+      <origin xyz="0 0 0.025" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.12" length="0.05"/></geometry>
+      <material name="dark_chassis"/>
+    </visual>
+    <!-- Lateral offset arm showing non-coaxial structure -->
+    <visual>
+      <origin xyz="0 0.05 0.07" rpy="0 0 0"/>
+      <geometry><box size="0.08 0.14 0.05"/></geometry>
+      <material name="gunmetal"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.10 0.10" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.045" length="0.06"/></geometry>
+      <material name="neon_cyan"/>
+    </visual>
+  </link>
+
+  <!-- Pitch Joint: gimbal_yaw_link -> gimbal_pitch_link (Y-axis revolute, non-coaxial y=0.10m) -->
+  <joint name="gimbal_pitch_joint" type="revolute">
+    <parent link="gimbal_yaw_link"/>
+    <child link="gimbal_pitch_link"/>
+    <origin xyz="0.0 0.10 0.12" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8" upper="0.8" effort="20.0" velocity="10.0"/>
+  </joint>
+
+  <!-- Pitch Cradle + Friction Wheels + Offset 17mm Barrel -->
+  <link name="gimbal_pitch_link">
+    <visual>
+      <origin xyz="0.02 0 0.02" rpy="0 0 0"/>
+      <geometry><box size="0.14 0.11 0.09"/></geometry>
+      <material name="dark_chassis"/>
+    </visual>
+    <!-- 17mm Barrel offset +Z = 0.05m above pitch pivot, extending +X to 0.36m -->
+    <visual>
+      <origin xyz="0.21 0 0.05" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.014" length="0.30"/></geometry>
+      <material name="silver_alloy"/>
+    </visual>
+    <visual>
+      <origin xyz="0.355 0 0.05" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.022" length="0.03"/></geometry>
+      <material name="amber_accent"/>
+    </visual>
+  </link>
+
+  <!-- Fixed Barrel Muzzle Frame (non-coaxial offset: x=0.36m, y=0.0m, z=0.05m) -->
+  <joint name="barrel_joint" type="fixed">
+    <parent link="gimbal_pitch_link"/>
+    <child link="barrel_link"/>
+    <origin xyz="0.36 0.0 0.05" rpy="0 0 0"/>
+  </joint>
+
+  <link name="barrel_link"/>
+
+</robot>
